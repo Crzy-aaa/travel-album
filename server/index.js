@@ -3,7 +3,8 @@ import express from 'express'
 import cors from 'cors'
 import multer from 'multer'
 import jwt from 'jsonwebtoken'
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs'
+import mongoose from 'mongoose'
+import { v2 as cloudinary } from 'cloudinary'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
 
@@ -14,28 +15,62 @@ const IS_PROD = process.env.NODE_ENV === 'production'
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-in-production'
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin'
 
+// ============ MongoDB ============
+
+mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/travel-album')
+  .then(() => console.log('MongoDB connected'))
+  .catch(err => console.error('MongoDB error:', err))
+
+const photoSchema = new mongoose.Schema({
+  id:       { type: String, required: true },
+  src:      { type: String, required: true },
+  publicId: { type: String, default: '' },
+  caption:  { type: String, default: '' },
+  date:     { type: String, default: '' }
+}, { _id: false })
+
+const tripSchema = new mongoose.Schema({
+  id:          { type: String, required: true, unique: true },
+  title:       { type: String, required: true },
+  location:    { type: String, default: '' },
+  date:        { type: String, default: '' },
+  description: { type: String, default: '' },
+  cover:       { type: String, default: '' },
+  coverPublicId: { type: String, default: '' },
+  photos:      { type: [photoSchema], default: [] },
+  createdAt:   { type: String, default: () => new Date().toISOString() }
+})
+
+const Trip = mongoose.model('Trip', tripSchema)
+
+// ============ Cloudinary ============
+
+// CLOUDINARY_URL 格式: cloudinary://api_key:api_secret@cloud_name
+// cloudinary SDK 会自动读取 CLOUDINARY_URL 环境变量
+
+function uploadToCloudinary(buffer, folder) {
+  return new Promise((resolve, reject) => {
+    cloudinary.uploader.upload_stream(
+      { folder: `travel-album/${folder}`, resource_type: 'image' },
+      (err, result) => err ? reject(err) : resolve(result)
+    ).end(buffer)
+  })
+}
+
+function deleteFromCloudinary(publicId) {
+  if (!publicId) return Promise.resolve()
+  return cloudinary.uploader.destroy(publicId)
+}
+
+// ============ Middleware ============
+
 app.use(cors({
   origin: IS_PROD ? process.env.ALLOWED_ORIGIN || true : true,
   credentials: true
 }))
 app.use(express.json())
-app.use('/uploads', express.static(join(__dirname, 'uploads')))
 
-const DATA_FILE = join(__dirname, 'trips.json')
-
-if (!existsSync(DATA_FILE)) {
-  writeFileSync(DATA_FILE, '[]', 'utf-8')
-}
-
-function readTrips() {
-  return JSON.parse(readFileSync(DATA_FILE, 'utf-8'))
-}
-
-function writeTrips(data) {
-  writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf-8')
-}
-
-// ============ Auth Middleware ============
+// ============ Auth ============
 
 function authMiddleware(req, res, next) {
   const header = req.headers.authorization
@@ -50,8 +85,6 @@ function authMiddleware(req, res, next) {
   }
 }
 
-// ============ Auth Route ============
-
 app.post('/api/auth/login', (req, res) => {
   const { password } = req.body
   if (!password || password !== ADMIN_PASSWORD) {
@@ -61,23 +94,10 @@ app.post('/api/auth/login', (req, res) => {
   res.json({ token })
 })
 
-// ============ multer ============
+// ============ Multer (memory) ============
 
-const storage = multer.diskStorage({
-  destination(req, file, cb) {
-    const tripId = req.params.tripId || 'default'
-    const dir = join(__dirname, 'uploads', tripId)
-    if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
-    cb(null, dir)
-  },
-  filename(req, file, cb) {
-    const ext = file.originalname.split('.').pop()
-    const name = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
-    cb(null, name)
-  }
-})
 const upload = multer({
-  storage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: 20 * 1024 * 1024 },
   fileFilter(req, file, cb) {
     if (file.mimetype.startsWith('image/')) cb(null, true)
@@ -85,105 +105,156 @@ const upload = multer({
   }
 })
 
+function newId() {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+}
+
 // ============ API Routes ============
 
-// 公开读取
-app.get('/api/trips', (req, res) => {
-  res.json(readTrips())
-})
-
-app.get('/api/trips/:id', (req, res) => {
-  const trips = readTrips()
-  const trip = trips.find(t => t.id === req.params.id)
-  if (!trip) return res.status(404).json({ error: 'Trip not found' })
-  res.json(trip)
-})
-
-// 需要登录的写操作
-app.post('/api/trips', authMiddleware, upload.single('cover'), (req, res) => {
-  const trips = readTrips()
-  const { title, location, date, description } = req.body
-  const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-  const trip = {
-    id,
-    title,
-    location,
-    date,
-    description,
-    cover: req.file ? `/uploads/default/${req.file.filename}` : '',
-    photos: [],
-    createdAt: new Date().toISOString()
+app.get('/api/trips', async (req, res) => {
+  try {
+    const trips = await Trip.find().sort({ createdAt: -1 }).lean()
+    res.json(trips)
+  } catch (e) {
+    res.status(500).json({ error: e.message })
   }
-  trips.unshift(trip)
-  writeTrips(trips)
-  res.json(trip)
 })
 
-app.put('/api/trips/:id', authMiddleware, (req, res) => {
-  const trips = readTrips()
-  const index = trips.findIndex(t => t.id === req.params.id)
-  if (index === -1) return res.status(404).json({ error: 'Trip not found' })
-  const { title, location, date, description } = req.body
-  if (title !== undefined) trips[index].title = title
-  if (location !== undefined) trips[index].location = location
-  if (date !== undefined) trips[index].date = date
-  if (description !== undefined) trips[index].description = description
-  writeTrips(trips)
-  res.json(trips[index])
-})
-
-app.delete('/api/trips/:id', authMiddleware, (req, res) => {
-  let trips = readTrips()
-  trips = trips.filter(t => t.id !== req.params.id)
-  writeTrips(trips)
-  res.json({ success: true })
-})
-
-app.post('/api/trips/:tripId/photos', authMiddleware, upload.array('photos', 20), (req, res) => {
-  const trips = readTrips()
-  const trip = trips.find(t => t.id === req.params.tripId)
-  if (!trip) return res.status(404).json({ error: 'Trip not found' })
-
-  const captions = req.body.captions
-    ? (Array.isArray(req.body.captions) ? req.body.captions : [req.body.captions])
-    : []
-
-  const newPhotos = req.files.map((file, i) => ({
-    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    src: `/uploads/${req.params.tripId}/${file.filename}`,
-    caption: captions[i] || '',
-    date: new Date().toISOString().split('T')[0]
-  }))
-
-  trip.photos.push(...newPhotos)
-
-  if (!trip.cover && newPhotos.length > 0) {
-    trip.cover = newPhotos[0].src
+app.get('/api/trips/:id', async (req, res) => {
+  try {
+    const trip = await Trip.findOne({ id: req.params.id }).lean()
+    if (!trip) return res.status(404).json({ error: 'Trip not found' })
+    res.json(trip)
+  } catch (e) {
+    res.status(500).json({ error: e.message })
   }
-
-  writeTrips(trips)
-  res.json(newPhotos)
 })
 
-app.put('/api/trips/:tripId/photos/:photoId', authMiddleware, (req, res) => {
-  const trips = readTrips()
-  const trip = trips.find(t => t.id === req.params.tripId)
-  if (!trip) return res.status(404).json({ error: 'Trip not found' })
-  const photo = trip.photos.find(p => p.id === req.params.photoId)
-  if (!photo) return res.status(404).json({ error: 'Photo not found' })
-  if (req.body.caption !== undefined) photo.caption = req.body.caption
-  if (req.body.date) photo.date = req.body.date
-  writeTrips(trips)
-  res.json(photo)
+app.post('/api/trips', authMiddleware, upload.single('cover'), async (req, res) => {
+  try {
+    const { title, location, date, description } = req.body
+    const id = newId()
+    let cover = ''
+    let coverPublicId = ''
+
+    if (req.file) {
+      const result = await uploadToCloudinary(req.file.buffer, 'covers')
+      cover = result.secure_url
+      coverPublicId = result.public_id
+    }
+
+    const trip = await Trip.create({
+      id, title, location, date, description, cover, coverPublicId, photos: [],
+      createdAt: new Date().toISOString()
+    })
+    res.json(trip.toObject())
+  } catch (e) {
+    res.status(500).json({ error: e.message })
+  }
 })
 
-app.delete('/api/trips/:tripId/photos/:photoId', authMiddleware, (req, res) => {
-  const trips = readTrips()
-  const trip = trips.find(t => t.id === req.params.tripId)
-  if (!trip) return res.status(404).json({ error: 'Trip not found' })
-  trip.photos = trip.photos.filter(p => p.id !== req.params.photoId)
-  writeTrips(trips)
-  res.json({ success: true })
+app.put('/api/trips/:id', authMiddleware, async (req, res) => {
+  try {
+    const { title, location, date, description } = req.body
+    const update = {}
+    if (title !== undefined) update.title = title
+    if (location !== undefined) update.location = location
+    if (date !== undefined) update.date = date
+    if (description !== undefined) update.description = description
+
+    const trip = await Trip.findOneAndUpdate({ id: req.params.id }, update, { new: true }).lean()
+    if (!trip) return res.status(404).json({ error: 'Trip not found' })
+    res.json(trip)
+  } catch (e) {
+    res.status(500).json({ error: e.message })
+  }
+})
+
+app.delete('/api/trips/:id', authMiddleware, async (req, res) => {
+  try {
+    const trip = await Trip.findOne({ id: req.params.id })
+    if (!trip) return res.status(404).json({ error: 'Trip not found' })
+
+    // 清理 Cloudinary 图片
+    const deletes = []
+    if (trip.coverPublicId) deletes.push(deleteFromCloudinary(trip.coverPublicId))
+    trip.photos.forEach(p => {
+      if (p.publicId) deletes.push(deleteFromCloudinary(p.publicId))
+    })
+    await Promise.allSettled(deletes)
+
+    await Trip.deleteOne({ id: req.params.id })
+    res.json({ success: true })
+  } catch (e) {
+    res.status(500).json({ error: e.message })
+  }
+})
+
+app.post('/api/trips/:tripId/photos', authMiddleware, upload.array('photos', 20), async (req, res) => {
+  try {
+    const trip = await Trip.findOne({ id: req.params.tripId })
+    if (!trip) return res.status(404).json({ error: 'Trip not found' })
+
+    const captions = req.body.captions
+      ? (Array.isArray(req.body.captions) ? req.body.captions : [req.body.captions])
+      : []
+
+    const uploads = await Promise.all(
+      req.files.map(f => uploadToCloudinary(f.buffer, req.params.tripId))
+    )
+
+    const newPhotos = uploads.map((result, i) => ({
+      id: newId(),
+      src: result.secure_url,
+      publicId: result.public_id,
+      caption: captions[i] || '',
+      date: new Date().toISOString().split('T')[0]
+    }))
+
+    trip.photos.push(...newPhotos)
+    if (!trip.cover && newPhotos.length > 0) {
+      trip.cover = newPhotos[0].src
+      trip.coverPublicId = newPhotos[0].publicId
+    }
+    await trip.save()
+
+    res.json(newPhotos)
+  } catch (e) {
+    res.status(500).json({ error: e.message })
+  }
+})
+
+app.put('/api/trips/:tripId/photos/:photoId', authMiddleware, async (req, res) => {
+  try {
+    const trip = await Trip.findOne({ id: req.params.tripId })
+    if (!trip) return res.status(404).json({ error: 'Trip not found' })
+
+    const photo = trip.photos.find(p => p.id === req.params.photoId)
+    if (!photo) return res.status(404).json({ error: 'Photo not found' })
+
+    if (req.body.caption !== undefined) photo.caption = req.body.caption
+    if (req.body.date) photo.date = req.body.date
+    await trip.save()
+    res.json(photo.toObject())
+  } catch (e) {
+    res.status(500).json({ error: e.message })
+  }
+})
+
+app.delete('/api/trips/:tripId/photos/:photoId', authMiddleware, async (req, res) => {
+  try {
+    const trip = await Trip.findOne({ id: req.params.tripId })
+    if (!trip) return res.status(404).json({ error: 'Trip not found' })
+
+    const photo = trip.photos.find(p => p.id === req.params.photoId)
+    if (photo?.publicId) await deleteFromCloudinary(photo.publicId)
+
+    trip.photos = trip.photos.filter(p => p.id !== req.params.photoId)
+    await trip.save()
+    res.json({ success: true })
+  } catch (e) {
+    res.status(500).json({ error: e.message })
+  }
 })
 
 // ============ 生产环境托管前端 ============

@@ -12,11 +12,13 @@
     "start:prod": "node server/index.js"
   },
   "dependencies": {
+    "cloudinary": "^2.10.0",
     "concurrently": "^9.1.2",
     "cors": "^2.8.5",
     "dotenv": "^17.4.2",
     "express": "^4.21.2",
     "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.7.1",
     "multer": "^1.4.5-lts.1",
     "vue": "^3.5.13",
     "vue-router": "^4.5.0"
