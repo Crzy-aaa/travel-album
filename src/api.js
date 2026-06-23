@@ -45,12 +45,8 @@ export function createTrip(formData) {
   return request(`${BASE}/trips`, { method: 'POST', body: formData })
 }
 
-export function updateTrip(id, data) {
-  return request(`${BASE}/trips/${id}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data)
-  })
+export function updateTrip(id, formData) {
+  return request(`${BASE}/trips/${id}`, { method: 'PUT', body: formData })
 }
 
 export function deleteTrip(id) {

@@ -106,7 +106,7 @@ const upload = multer({
 })
 
 function newId() {
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  return crypto.randomUUID()
 }
 
 // ============ API Routes ============
@@ -114,7 +114,7 @@ function newId() {
 app.get('/api/trips', async (req, res) => {
   try {
     const trips = await Trip.find().sort({ createdAt: -1 }).lean()
-    res.json(trips)
+    res.json(trips.map(({ photos, ...t }) => ({ ...t, photosCount: photos.length })))
   } catch (e) {
     res.status(500).json({ error: e.message })
   }
@@ -153,7 +153,7 @@ app.post('/api/trips', authMiddleware, upload.single('cover'), async (req, res) 
   }
 })
 
-app.put('/api/trips/:id', authMiddleware, async (req, res) => {
+app.put('/api/trips/:id', authMiddleware, upload.single('cover'), async (req, res) => {
   try {
     const { title, location, date, description } = req.body
     const update = {}
@@ -161,6 +161,14 @@ app.put('/api/trips/:id', authMiddleware, async (req, res) => {
     if (location !== undefined) update.location = location
     if (date !== undefined) update.date = date
     if (description !== undefined) update.description = description
+
+    if (req.file) {
+      const existing = await Trip.findOne({ id: req.params.id }).lean()
+      if (existing?.coverPublicId) await deleteFromCloudinary(existing.coverPublicId)
+      const result = await uploadToCloudinary(req.file.buffer, 'covers')
+      update.cover = result.secure_url
+      update.coverPublicId = result.public_id
+    }
 
     const trip = await Trip.findOneAndUpdate({ id: req.params.id }, update, { new: true }).lean()
     if (!trip) return res.status(404).json({ error: 'Trip not found' })
