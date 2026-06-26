@@ -275,8 +275,8 @@ watch(() => route.query.create, (val) => {
   padding: 110px 20px 88px;
   margin: -24px -20px 0;
   background:
-    linear-gradient(160deg, rgba(10, 20, 40, 0.5), rgba(20, 50, 90, 0.4)),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='400'%3E%3Cdefs%3E%3ClinearGradient id='sky' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%230ea5e9'/%3E%3Cstop offset='50%25' stop-color='%2338bdf8'/%3E%3Cstop offset='100%25' stop-color='%237dd3fc'/%3E%3C/linearGradient%3E%3ClinearGradient id='sea' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0%25' stop-color='%230284c7'/%3E%3Cstop offset='100%25' stop-color='%230ea5e9'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect fill='url(%23sky)' width='800' height='400'/%3E%3Ccircle cx='650' cy='80' r='50' fill='%23fbbf24' opacity='0.9'/%3E%3Ccircle cx='660' cy='75' r='46' fill='url(%23sky)'/%3E%3Ccircle cx='680' cy='85' r='50' fill='%23fbbf24' opacity='0.9'/%3E%3Cpath d='M0 280 Q200 220 400 260 Q600 300 800 240 L800 400 L0 400Z' fill='url(%23sea)' opacity='0.5'/%3E%3Cpath d='M0 300 Q200 260 400 290 Q600 320 800 270 L800 400 L0 400Z' fill='url(%23sea)' opacity='0.6'/%3E%3Cpath d='M0 320 Q150 290 350 310 Q550 340 800 300 L800 400 L0 400Z' fill='%230369a1' opacity='0.4'/%3E%3Cpath d='M200 250 L260 180 L320 250Z' fill='%2322c55e' opacity='0.6'/%3E%3Cpath d='M240 250 L290 160 L340 250Z' fill='%2316a34a' opacity='0.7'/%3E%3Cpath d='M500 260 L540 210 L580 260Z' fill='%2322c55e' opacity='0.5'/%3E%3Cpath d='M100 270 L130 230 L160 270Z' fill='%2316a34a' opacity='0.4'/%3E%3Ccircle cx='120' cy='100' r='20' fill='white' opacity='0.4'/%3E%3Ccircle cx='140' cy='95' r='25' fill='white' opacity='0.35'/%3E%3Ccircle cx='160' cy='100' r='18' fill='white' opacity='0.3'/%3E%3Ccircle cx='400' cy='60' r='22' fill='white' opacity='0.3'/%3E%3Ccircle cx='425' cy='55' r='28' fill='white' opacity='0.25'/%3E%3Ccircle cx='450' cy='62' r='20' fill='white' opacity='0.3'/%3E%3C/svg%3E");
+    linear-gradient(160deg, rgba(10, 20, 40, 0.45), rgba(20, 50, 90, 0.35)),
+    url('/hero-bg.jpg');
   background-size: cover;
   background-position: center;
   overflow: hidden;
