@@ -32,7 +32,7 @@ import { announcementVisible } from '../stores/announcement'
 const visible = announcementVisible
 const rawText = ref('')
 const MUTE_KEY = 'announcement_muted_date'
-const CLOSED_KEY = 'ann_closed'
+const SESSION_KEY = 'ann_shown'
 
 const lines = computed(() =>
   rawText.value.split('\n').map(l => l.trim()).filter(Boolean)
@@ -40,19 +40,16 @@ const lines = computed(() =>
 
 onMounted(async () => {
   rawText.value = await fetch('/公告.txt').then(r => r.text()).catch(() => '')
-  if (sessionStorage.getItem(CLOSED_KEY)) return
+  if (sessionStorage.getItem(SESSION_KEY)) return
   if (localStorage.getItem(MUTE_KEY) === new Date().toDateString()) return
+  sessionStorage.setItem(SESSION_KEY, '1')
   visible.value = true
 })
 
-function close() {
-  sessionStorage.setItem(CLOSED_KEY, '1')
-  visible.value = false
-}
+function close() { visible.value = false }
 
 function muteToday() {
   localStorage.setItem(MUTE_KEY, new Date().toDateString())
-  sessionStorage.setItem(CLOSED_KEY, '1')
   visible.value = false
 }
 </script>
