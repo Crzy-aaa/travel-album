@@ -1,5 +1,6 @@
 <template>
   <div class="home">
+    <Announcement />
     <!-- Hero Section -->
     <section class="hero">
       <div class="hero-overlay"></div>
@@ -45,7 +46,7 @@
           @click="$router.push(`/trip/${trip.id}`)"
         >
           <div class="card-cover">
-            <img v-if="trip.cover" :src="trip.cover" :alt="trip.title" />
+            <img v-if="trip.cover" :src="cdnUrl(trip.cover, 'f_auto,q_auto,w_600')" :alt="trip.title" />
             <div v-else class="card-cover-placeholder">🏔</div>
             <div class="card-cover-gradient"></div>
           </div>
@@ -148,6 +149,8 @@ import { toastSuccess, toastError } from '../stores/toast'
 import { showConfirm } from '../stores/confirm'
 import Modal from '../components/Modal.vue'
 import PhotoUploader from '../components/PhotoUploader.vue'
+import Announcement from '../components/Announcement.vue'
+import { cdnUrl } from '../utils'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -276,7 +279,7 @@ watch(() => route.query.create, (val) => {
   margin: -24px -20px 0;
   background:
     linear-gradient(160deg, rgba(10, 20, 40, 0.45), rgba(20, 50, 90, 0.35)),
-    url('/hero-bg.jpg');
+    url('https://res.cloudinary.com/dftnxiudm/image/upload/f_auto,q_auto,w_1920/v1782477980/hero-bg_jiqzas.jpg');
   background-size: cover;
   background-position: center;
   overflow: hidden;

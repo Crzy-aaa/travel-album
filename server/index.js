@@ -12,14 +12,20 @@ const __dirname = dirname(fileURLToPath(import.meta.url))
 const app = express()
 const PORT = process.env.PORT || 3001
 const IS_PROD = process.env.NODE_ENV === 'production'
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-in-production'
+
+if (IS_PROD) {
+  if (!process.env.JWT_SECRET) { console.error('FATAL: JWT_SECRET not set'); process.exit(1) }
+  if (!process.env.ADMIN_PASSWORD) { console.error('FATAL: ADMIN_PASSWORD not set'); process.exit(1) }
+}
+
+const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-only'
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin'
 
 // ============ MongoDB ============
 
 mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/travel-album')
   .then(() => console.log('MongoDB connected'))
-  .catch(err => console.error('MongoDB error:', err))
+  .catch(err => { console.error('MongoDB error:', err); process.exit(1) })
 
 const photoSchema = new mongoose.Schema({
   id:       { type: String, required: true },
@@ -38,7 +44,7 @@ const tripSchema = new mongoose.Schema({
   cover:       { type: String, default: '' },
   coverPublicId: { type: String, default: '' },
   photos:      { type: [photoSchema], default: [] },
-  createdAt:   { type: String, default: () => new Date().toISOString() }
+  createdAt: { type: Date, default: Date.now }
 })
 
 const Trip = mongoose.model('Trip', tripSchema)
@@ -65,12 +71,26 @@ function deleteFromCloudinary(publicId) {
 // ============ Middleware ============
 
 app.use(cors({
-  origin: IS_PROD ? process.env.ALLOWED_ORIGIN || true : true,
+  origin: IS_PROD ? (process.env.ALLOWED_ORIGIN || false) : true,
   credentials: true
 }))
 app.use(express.json())
 
 // ============ Auth ============
+
+const loginAttempts = new Map()
+function loginRateLimit(req, res, next) {
+  const ip = req.ip
+  const now = Date.now()
+  const record = loginAttempts.get(ip) || { count: 0, resetAt: now + 15 * 60 * 1000 }
+  if (now > record.resetAt) { record.count = 0; record.resetAt = now + 15 * 60 * 1000 }
+  if (++record.count > 10) {
+    loginAttempts.set(ip, record)
+    return res.status(429).json({ error: 'Too many attempts, try again later' })
+  }
+  loginAttempts.set(ip, record)
+  next()
+}
 
 function authMiddleware(req, res, next) {
   const header = req.headers.authorization
@@ -85,7 +105,7 @@ function authMiddleware(req, res, next) {
   }
 }
 
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', loginRateLimit, (req, res) => {
   const { password } = req.body
   if (!password || password !== ADMIN_PASSWORD) {
     return res.status(401).json({ error: 'Wrong password' })
@@ -144,8 +164,7 @@ app.post('/api/trips', authMiddleware, upload.single('cover'), async (req, res) 
     }
 
     const trip = await Trip.create({
-      id, title, location, date, description, cover, coverPublicId, photos: [],
-      createdAt: new Date().toISOString()
+      id, title, location, date, description, cover, coverPublicId, photos: []
     })
     res.json(trip.toObject())
   } catch (e) {

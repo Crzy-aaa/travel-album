@@ -34,7 +34,7 @@
           class="photo-item"
           @click="openLightbox(index)"
         >
-          <img :src="photo.src" :alt="photo.caption" loading="lazy" />
+          <img :src="cdnUrl(photo.src)" :alt="photo.caption" loading="lazy" />
           <div class="photo-overlay">
             <p v-if="photo.caption" class="photo-caption">{{ photo.caption }}</p>
             <div v-if="loggedIn" class="photo-actions" @click.stop>
@@ -52,12 +52,12 @@
 
     <div v-else class="empty-state">
       <div class="empty-icon">🔍</div>
-      <h3>旅行不存在</h3>
-      <button class="btn btn-outline" style="margin-top:16px" @click="$router.push('/')">返回首页</button>
+      <h3>{{ t('trip.notFound') }}</h3>
+      <button class="btn btn-outline" style="margin-top:16px" @click="$router.push('/')">{{ t('trip.back') }}</button>
     </div>
 
     <!-- Edit Caption Modal -->
-    <Modal :show="!!editCaptionPhoto" title="编辑照片说明" width="400px" @close="editCaptionPhoto = null">
+    <Modal :show="!!editCaptionPhoto" :title="t('trip.editCaption')" width="400px" @close="editCaptionPhoto = null">
       <div class="form-group">
         <input
           v-model="editCaptionText"
@@ -128,6 +128,7 @@ import { useI18n } from '../i18n'
 import { loggedIn } from '../stores/auth'
 import { toastSuccess, toastError } from '../stores/toast'
 import { showConfirm } from '../stores/confirm'
+import { cdnUrl } from '../utils'
 import Modal from '../components/Modal.vue'
 import PhotoUploader from '../components/PhotoUploader.vue'
 import Lightbox from '../components/Lightbox.vue'
@@ -170,12 +171,12 @@ async function handleUpload() {
     const fd = new FormData()
     selectedFiles.value.forEach(f => fd.append('photos', f))
     captions.value.forEach(c => fd.append('captions', c))
-    await uploadPhotos(route.params.id, fd)
+    const newPhotos = await uploadPhotos(route.params.id, fd)
+    trip.value.photos.push(...newPhotos)
     selectedFiles.value = []
     captions.value = []
     uploader.value?.reset()
     showUpload.value = false
-    await loadTrip()
     toastSuccess(t('trip.upload.success'))
   } catch {
     toastError(t('trip.upload.fail'))
@@ -190,7 +191,7 @@ async function handleDeletePhoto(photoId) {
   deletingId.value = photoId
   try {
     await deletePhoto(route.params.id, photoId)
-    await loadTrip()
+    trip.value.photos = trip.value.photos.filter(p => p.id !== photoId)
   } catch {
     toastError(t('trip.photo.deleteFail'))
   } finally {
@@ -209,9 +210,9 @@ async function handleSaveCaption() {
     await updatePhoto(route.params.id, photo.id, { caption: editCaptionText.value })
     photo.caption = editCaptionText.value
     editCaptionPhoto.value = null
-    toastSuccess('说明已更新')
+    toastSuccess(t('trip.caption.updated'))
   } catch {
-    toastError('更新失败')
+    toastError(t('trip.caption.updateFail'))
   }
 }
 

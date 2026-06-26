@@ -56,6 +56,10 @@ const messages = {
     'trip.upload.success': '照片上传成功',
     'trip.upload.fail': '上传失败，请重试',
     'trip.photo.deleteFail': '删除照片失败',
+    'trip.notFound': '旅行不存在',
+    'trip.editCaption': '编辑照片说明',
+    'trip.caption.updated': '说明已更新',
+    'trip.caption.updateFail': '更新失败，请重试',
 
     'uploader.hint': '点击或拖拽图片到这里',
     'uploader.default': '上传照片',
@@ -128,6 +132,10 @@ const messages = {
     'trip.upload.success': 'Photos uploaded',
     'trip.upload.fail': 'Upload failed, please try again',
     'trip.photo.deleteFail': 'Failed to delete photo',
+    'trip.notFound': 'Trip not found',
+    'trip.editCaption': 'Edit caption',
+    'trip.caption.updated': 'Caption updated',
+    'trip.caption.updateFail': 'Update failed, please try again',
 
     'uploader.hint': 'Click or drag images here',
     'uploader.default': 'Upload photos',
