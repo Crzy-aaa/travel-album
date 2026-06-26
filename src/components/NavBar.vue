@@ -5,6 +5,7 @@
       <span class="brand-text">{{ t('nav.brand') }}</span>
     </router-link>
     <div class="navbar-actions">
+      <button class="ann-trigger" @click="openAnnouncement" title="公告">📢</button>
       <button class="lang-switch" @click="toggleLocale">
         {{ locale === 'zh' ? 'EN' : '中文' }}
       </button>
@@ -27,6 +28,7 @@
 import { useRouter } from 'vue-router'
 import { useI18n } from '../i18n'
 import { loggedIn, clearToken } from '../stores/auth'
+import { openAnnouncement } from '../stores/announcement'
 
 const { t, locale, setLocale } = useI18n()
 const router = useRouter()
@@ -96,5 +98,17 @@ function handleLogout() {
 .lang-switch:hover {
   background: var(--border);
   color: var(--text-primary);
+}
+
+.ann-trigger {
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--border-light);
+  font-size: 0.95rem;
+  transition: background 0.15s;
+}
+
+.ann-trigger:hover {
+  background: var(--border);
 }
 </style>

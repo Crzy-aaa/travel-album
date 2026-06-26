@@ -27,26 +27,32 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { announcementVisible } from '../stores/announcement'
 
-const visible = ref(false)
+const visible = announcementVisible
 const rawText = ref('')
-const STORAGE_KEY = 'announcement_muted_date'
+const MUTE_KEY = 'announcement_muted_date'
+const CLOSED_KEY = 'ann_closed'
 
 const lines = computed(() =>
   rawText.value.split('\n').map(l => l.trim()).filter(Boolean)
 )
 
 onMounted(async () => {
-  const muted = localStorage.getItem(STORAGE_KEY)
-  if (muted === new Date().toDateString()) return
   rawText.value = await fetch('/公告.txt').then(r => r.text()).catch(() => '')
+  if (sessionStorage.getItem(CLOSED_KEY)) return
+  if (localStorage.getItem(MUTE_KEY) === new Date().toDateString()) return
   visible.value = true
 })
 
-function close() { visible.value = false }
+function close() {
+  sessionStorage.setItem(CLOSED_KEY, '1')
+  visible.value = false
+}
 
 function muteToday() {
-  localStorage.setItem(STORAGE_KEY, new Date().toDateString())
+  localStorage.setItem(MUTE_KEY, new Date().toDateString())
+  sessionStorage.setItem(CLOSED_KEY, '1')
   visible.value = false
 }
 </script>
