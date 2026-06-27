@@ -4,3 +4,4 @@ dist/
 server/uploads/
 .claude/
 .idea/
+"*.png" 
