@@ -1,82 +1,65 @@
 <template>
-  <div class="trip-detail">
-    <div v-if="loading" class="loading">{{ t('trip.loading') }}</div>
+  <div class="trip-detail" :aria-busy="loading">
+    <div v-if="loading" class="detail-skeleton" role="status" :aria-label="t('trip.loading')"><div class="skeleton" style="height:340px"></div><div class="skeleton" style="height:28px;width:40%;margin:32px 0"></div><div class="skeleton" style="height:280px"></div></div>
     <template v-else-if="trip">
-      <!-- Header -->
-      <div class="detail-header">
-        <button class="btn btn-ghost back-btn" @click="$router.push('/')">
-          ← {{ t('trip.back') }}
-        </button>
-        <div class="header-info">
-          <h1 class="detail-title">{{ trip.title }}</h1>
-          <div class="detail-meta">
-            <span v-if="trip.location">📍 {{ trip.location }}</span>
-            <span v-if="trip.date">📅 {{ trip.date }}</span>
-            <span class="meta-count">{{ t('trip.photos', { n: trip.photos.length }) }}</span>
-          </div>
-          <p v-if="trip.description" class="detail-desc">{{ trip.description }}</p>
+      <router-link to="/" class="back-link"><Icon name="back" />{{ t('trip.back') }}</router-link>
+      <section class="detail-hero">
+        <img v-if="trip.cover && !failedPhotos.has('cover')" class="detail-cover" :src="cdnUrl(trip.cover, 'f_auto,q_auto,w_1600')" alt="" @error="failedPhotos.add('cover')" />
+        <div class="detail-shade"></div>
+        <div class="header-info"><span class="eyebrow">{{ t('trip.kicker') }}</span><h1>{{ trip.title }}</h1><div class="detail-meta"><span v-if="trip.location"><Icon name="pin" />{{ trip.location }}</span><span v-if="trip.date"><Icon name="calendar" />{{ trip.date }}</span><span><Icon name="photo" />{{ t('trip.photos', { n: trip.photos.length }) }}</span></div></div>
+      </section>
+      <div v-if="trip.description" class="trip-intro"><span class="intro-mark" aria-hidden="true">“</span><p>{{ trip.description }}</p></div>
+      <div class="album-heading">
+        <div><span class="eyebrow">THE PHOTO DIARY</span><h2>{{ t('trip.collection') }}</h2><p>{{ t('trip.collectionNote') }}</p></div>
+        <div class="album-controls">
+          <div class="view-switch" v-if="trip.photos.length"><button :class="{ active: layout === 'masonry' }" :aria-pressed="layout === 'masonry'" :aria-label="t('trip.masonry')" :title="t('trip.masonry')" @click="layout = 'masonry'"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="2" y="2" width="6" height="10" rx="1" /><rect x="12" y="2" width="6" height="5" rx="1" /><rect x="2" y="15" width="6" height="3" rx="1" /><rect x="12" y="10" width="6" height="8" rx="1" /></svg></button><button :class="{ active: layout === 'grid' }" :aria-pressed="layout === 'grid'" :aria-label="t('trip.grid')" :title="t('trip.grid')" @click="layout = 'grid'"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="2" y="2" width="6" height="6" rx="1" /><rect x="12" y="2" width="6" height="6" rx="1" /><rect x="2" y="12" width="6" height="6" rx="1" /><rect x="12" y="12" width="6" height="6" rx="1" /></svg></button></div>
+          <button v-if="loggedIn" class="btn btn-primary" @click="showUpload = true"><Icon name="plus" />{{ t('trip.addPhotos') }}</button>
         </div>
-        <button v-if="loggedIn" class="btn btn-primary" @click="showUpload = true">
-          + {{ t('trip.addPhotos') }}
-        </button>
       </div>
-
-      <!-- Photo Grid -->
       <div v-if="trip.photos.length === 0" class="empty-state">
-        <div class="empty-icon">📷</div>
-        <h3>{{ t('trip.empty.title') }}</h3>
-        <p>{{ t('trip.empty.desc') }}</p>
+        <div class="empty-icon"><Icon name="camera" /></div><h3>{{ t('trip.empty.title') }}</h3><p>{{ loggedIn ? t('trip.empty.desc') : t('trip.empty.visitor') }}</p><button v-if="loggedIn" class="btn btn-primary" @click="showUpload = true">{{ t('trip.addPhotos') }}</button>
       </div>
-      <div v-else class="photo-grid">
-        <div
-          v-for="(photo, index) in trip.photos"
-          :key="photo.id"
-          class="photo-item"
-          @click="openLightbox(index)"
-        >
-          <img :src="cdnUrl(photo.src)" :alt="photo.caption" loading="lazy" />
-          <div class="photo-overlay">
-            <p v-if="photo.caption" class="photo-caption">{{ photo.caption }}</p>
-            <div v-if="loggedIn" class="photo-actions" @click.stop>
-              <button class="photo-action-btn" @click="openEditCaption(photo)">✎</button>
-              <button
-                class="photo-delete"
-                :disabled="deletingId === photo.id"
-                @click="handleDeletePhoto(photo.id)"
-              >{{ deletingId === photo.id ? '…' : '✕' }}</button>
-            </div>
-          </div>
-        </div>
+      <div v-else class="photo-grid" :class="{ 'uniform-grid': layout === 'grid' }">
+        <figure v-for="(photo, index) in trip.photos" :key="photo.id" class="photo-item">
+          <button class="photo-open" :aria-label="t('trip.viewPhoto', { n: index + 1 })" @click="openLightbox(index)">
+            <img v-if="!failedPhotos.has(photo.id)" :src="cdnUrl(photo.src)" :alt="photo.caption || t('trip.photoAlt', { n: index + 1 })" loading="lazy" @error="failedPhotos.add(photo.id)" />
+            <span v-else class="photo-error"><Icon name="photo" />{{ t('trip.imageError') }}</span>
+            <span class="photo-zoom"><Icon name="search" /></span>
+          </button>
+          <figcaption v-if="photo.caption || loggedIn" class="photo-caption-row">
+            <p>{{ photo.caption }}</p>
+            <div v-if="loggedIn" class="photo-actions"><button class="icon-btn" :aria-label="t('trip.editCaption')" @click="openEditCaption(photo)"><Icon name="edit" /></button><button class="icon-btn photo-delete" :disabled="deletingId === photo.id" :aria-label="t('home.delete')" @click="handleDeletePhoto(photo.id)"><Icon name="trash" /></button></div>
+          </figcaption>
+        </figure>
       </div>
     </template>
-
-    <div v-else class="empty-state">
-      <div class="empty-icon">🔍</div>
-      <h3>{{ t('trip.notFound') }}</h3>
-      <button class="btn btn-outline" style="margin-top:16px" @click="$router.push('/')">{{ t('trip.back') }}</button>
+    <div v-else class="empty-state" role="status">
+      <div class="empty-icon"><Icon name="compass" /></div><h3>{{ loadError ? t('trip.loadError') : t('trip.notFound') }}</h3><p v-if="loadError">{{ t('common.loadErrorNote') }}</p><button v-if="loadError" class="btn btn-primary" @click="loadTrip">{{ t('common.retry') }}</button><router-link to="/" class="btn btn-outline">{{ t('trip.back') }}</router-link>
     </div>
 
     <!-- Edit Caption Modal -->
-    <Modal :show="!!editCaptionPhoto" :title="t('trip.editCaption')" width="400px" @close="editCaptionPhoto = null">
+    <Modal :show="!!editCaptionPhoto" :busy="savingCaption" :title="t('trip.editCaption')" width="400px" @close="editCaptionPhoto = null">
       <div class="form-group">
         <input
           v-model="editCaptionText"
           type="text"
-          placeholder="照片说明..."
+          :placeholder="t('trip.upload.captionPh')" :aria-label="t('trip.editCaption')"
           class="caption-edit-input"
           @keyup.enter="handleSaveCaption"
           autofocus
         />
       </div>
       <template #footer>
-        <button class="btn btn-outline" @click="editCaptionPhoto = null">取消</button>
-        <button class="btn btn-primary" @click="handleSaveCaption">保存</button>
+        <button class="btn btn-outline" @click="editCaptionPhoto = null" :disabled="savingCaption">{{ t('common.cancel') }}</button>
+        <button class="btn btn-primary" :disabled="savingCaption" @click="handleSaveCaption">{{ savingCaption ? t('trip.caption.saving') : t('common.save') }}</button>
       </template>
     </Modal>
 
     <!-- Upload Modal -->
-    <Modal :show="showUpload" :title="t('trip.upload.title')" width="560px" @close="showUpload = false">
+    <Modal :show="showUpload" :busy="uploading" :title="t('trip.upload.title')" width="560px" @close="showUpload = false">
+      <p class="upload-limit">{{ t('trip.upload.limit') }}</p>
       <PhotoUploader
+        :disabled="uploading"
         ref="uploader"
         multiple
         :placeholder="t('trip.upload.placeholder')"
@@ -88,6 +71,8 @@
           <span class="caption-name">{{ file.name }}</span>
           <input
             v-model="captions[i]"
+            :disabled="uploading"
+            :aria-label="file.name"
             type="text"
             :placeholder="t('trip.upload.captionPh')"
             class="caption-input"
@@ -95,7 +80,7 @@
         </div>
       </div>
       <template #footer>
-        <button class="btn btn-outline" @click="showUpload = false">{{ t('trip.upload.cancel') }}</button>
+        <button class="btn btn-outline" @click="showUpload = false" :disabled="uploading">{{ t('trip.upload.cancel') }}</button>
         <button
           class="btn btn-primary"
           :disabled="selectedFiles.length === 0 || uploading"
@@ -121,7 +106,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { fetchTrip, uploadPhotos, updatePhoto, deletePhoto } from '../api'
 import { useI18n } from '../i18n'
@@ -132,11 +117,16 @@ import { cdnUrl } from '../utils'
 import Modal from '../components/Modal.vue'
 import PhotoUploader from '../components/PhotoUploader.vue'
 import Lightbox from '../components/Lightbox.vue'
+import Icon from '../components/Icon.vue'
 
 const { t } = useI18n()
 const route = useRoute()
 const trip = ref(null)
 const loading = ref(true)
+const loadError = ref(false)
+const layout = ref('masonry')
+const failedPhotos = reactive(new Set())
+const savingCaption = ref(false)
 const showUpload = ref(false)
 const uploading = ref(false)
 const uploader = ref(null)
@@ -150,9 +140,11 @@ const lightbox = reactive({ show: false, index: 0, src: '', caption: '' })
 
 async function loadTrip() {
   loading.value = true
+  loadError.value = false
   try {
     trip.value = await fetchTrip(route.params.id)
-  } catch {
+  } catch (error) {
+    loadError.value = error.status !== 404
     trip.value = null
   } finally {
     loading.value = false
@@ -160,12 +152,17 @@ async function loadTrip() {
 }
 
 function onPhotosSelect(files) {
-  selectedFiles.value = files
-  captions.value = files.map(() => '')
+  const oldFiles = selectedFiles.value
+  const oldCaptions = captions.value
+  selectedFiles.value = [...files]
+  captions.value = files.map(file => {
+    const index = oldFiles.indexOf(file)
+    return index >= 0 ? oldCaptions[index] || '' : ''
+  })
 }
 
 async function handleUpload() {
-  if (selectedFiles.value.length === 0) return
+  if (uploading.value || selectedFiles.value.length === 0) return
   uploading.value = true
   try {
     const fd = new FormData()
@@ -206,6 +203,8 @@ function openEditCaption(photo) {
 
 async function handleSaveCaption() {
   const photo = editCaptionPhoto.value
+  if (!photo || savingCaption.value) return
+  savingCaption.value = true
   try {
     await updatePhoto(route.params.id, photo.id, { caption: editCaptionText.value })
     photo.caption = editCaptionText.value
@@ -213,6 +212,8 @@ async function handleSaveCaption() {
     toastSuccess(t('trip.caption.updated'))
   } catch {
     toastError(t('trip.caption.updateFail'))
+  } finally {
+    savingCaption.value = false
   }
 }
 
@@ -224,255 +225,70 @@ function openLightbox(index) {
 }
 
 function navLightbox(dir) {
-  const photos = trip.value.photos
+  const photos = trip.value?.photos
+  if (!photos?.length) return
   let next = (lightbox.index + dir + photos.length) % photos.length
   lightbox.index = next
   lightbox.src = photos[next].src
   lightbox.caption = photos[next].caption
 }
 
-onMounted(loadTrip)
+watch(() => route.params.id, loadTrip, { immediate: true })
 </script>
 
 <style scoped>
-.detail-header {
-  display: flex;
-  align-items: flex-start;
-  gap: 20px;
-  margin-bottom: 32px;
-  flex-wrap: wrap;
-}
-
-.back-btn {
-  color: var(--text-secondary);
-  padding: 8px 12px;
-  border-radius: var(--radius-sm);
-  flex-shrink: 0;
-}
-
-.header-info {
-  flex: 1;
-  min-width: 200px;
-}
-
-.detail-title {
-  font-size: 1.8rem;
-  font-weight: 750;
-  margin-bottom: 8px;
-  letter-spacing: -0.5px;
-  color: var(--text-primary);
-}
-
-.detail-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  color: var(--text-secondary);
-  font-size: 0.875rem;
-  margin-bottom: 10px;
-}
-
-.meta-count {
-  background: var(--border-light);
-  padding: 2px 10px;
-  border-radius: 20px;
-  font-weight: 500;
-  color: var(--text-secondary);
-  font-size: 0.8rem;
-}
-
-.detail-desc {
-  color: var(--text-secondary);
-  font-size: 0.9rem;
-  line-height: 1.65;
-  max-width: 600px;
-}
-
-/* Photo Grid - Masonry */
-.photo-grid {
-  columns: 3;
-  column-gap: 14px;
-}
-
-.photo-item {
-  position: relative;
-  break-inside: avoid;
-  margin-bottom: 14px;
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  cursor: pointer;
-}
-
-.photo-item img {
-  width: 100%;
-  display: block;
-  transition: transform 0.3s ease;
-}
-
-.photo-item:hover img {
-  transform: scale(1.04);
-}
-
-.photo-overlay {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(transparent 45%, rgba(0, 0, 0, 0.55));
-  opacity: 0;
-  transition: opacity 0.2s ease;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  padding: 12px;
-}
-
-.photo-item:hover .photo-overlay {
-  opacity: 1;
-}
-
-.photo-caption {
-  color: #fff;
-  font-size: 0.8rem;
-  flex: 1;
-  line-height: 1.4;
-}
-
-.photo-actions {
-  display: flex;
-  gap: 4px;
-  flex-shrink: 0;
-}
-
-.photo-action-btn {
-  width: 26px;
-  height: 26px;
-  background: rgba(255, 255, 255, 0.2);
-  color: #fff;
-  border-radius: 50%;
-  font-size: 0.85rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  backdrop-filter: blur(4px);
-  transition: background 0.15s;
-}
-
-.photo-action-btn:hover {
-  background: rgba(255, 255, 255, 0.35);
-}
-
-.caption-edit-input {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1.5px solid var(--border);
-  border-radius: var(--radius-sm);
-  font-size: 0.9rem;
-  background: var(--bg-primary);
-  color: var(--text-primary);
-}
-
-.caption-edit-input:focus {
-  border-color: var(--accent);
-  outline: none;
-}
-
-.photo-delete {
-  width: 26px;
-  height: 26px;
-  background: rgba(239, 68, 68, 0.85);
-  color: #fff;
-  border-radius: 50%;
-  font-size: 0.85rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  transition: background 0.15s;
-}
-
-.photo-delete:hover:not(:disabled) {
-  background: var(--danger);
-}
-
-.photo-delete:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-/* Upload Captions */
-.upload-captions {
-  margin-top: 16px;
-}
-
-.captions-hint {
-  font-size: 0.82rem;
-  color: var(--text-secondary);
-  margin-bottom: 10px;
-  font-weight: 500;
-}
-
-.caption-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 8px;
-}
-
-.caption-name {
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  min-width: 100px;
-  max-width: 140px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.caption-input {
-  flex: 1;
-  padding: 6px 10px;
-  border: 1.5px solid var(--border);
-  border-radius: var(--radius-sm);
-  font-size: 0.85rem;
-  background: var(--bg-primary);
-}
-
-.caption-input:focus {
-  border-color: var(--accent);
-  outline: none;
-}
-
-/* Empty / Error State */
-.empty-state {
-  text-align: center;
-  padding: 80px 20px;
-  color: var(--text-secondary);
-}
-
-.empty-icon {
-  font-size: 3rem;
-  margin-bottom: 14px;
-}
-
-.empty-state h3 {
-  font-size: 1.2rem;
-  margin-bottom: 6px;
-  color: var(--text-primary);
-  font-weight: 600;
-}
-
-.loading {
-  text-align: center;
-  padding: 60px 20px;
-  color: var(--text-muted);
-}
-
-@media (max-width: 900px) {
-  .photo-grid { columns: 2; }
-}
-
-@media (max-width: 540px) {
-  .photo-grid { columns: 1; }
-  .detail-title { font-size: 1.5rem; }
-  .detail-header { flex-direction: column; }
-}
+.back-link { display: inline-flex; align-items: center; gap: 9px; margin-bottom: 22px; color: var(--text-secondary); font-size: .8rem; }
+.back-link:hover { color: var(--accent); }
+.back-link .icon { width: 16px; height: 16px; }
+.detail-hero { position: relative; min-height: 340px; display: flex; align-items: flex-end; background: #385847; border-radius: 16px; overflow: hidden; color: #fff; }
+.detail-cover, .detail-shade { position: absolute; inset: 0; width: 100%; height: 100%; }
+.detail-cover { object-fit: cover; }
+.detail-shade { background: linear-gradient(0deg, rgb(12 31 23 / 83%), rgb(12 31 23 / 10%) 100%); }
+.header-info { position: relative; padding: 40px 44px; width: 100%; }
+.header-info .eyebrow { color: #eed5ad; font-size: .6rem; }
+.header-info h1 { font-family: var(--font-display); font-size: clamp(2rem, 4vw, 3rem); font-weight: 500; margin: 14px 0 18px; line-height: 1.5; overflow-wrap: anywhere; }
+.detail-meta { display: flex; flex-wrap: wrap; gap: 12px 26px; font-size: .78rem; color: #e3e9dc; }
+.detail-meta span { display: flex; align-items: center; gap: 7px; }
+.detail-meta .icon { width: 15px; height: 15px; }
+.trip-intro { display: flex; gap: 20px; align-items: flex-start; margin: 26px 0; padding: 10px 28px; border-left: 2px solid #c7cfba; }
+.intro-mark { font-family: Georgia, serif; color: #a1b096; font-size: 3.5rem; line-height: 1; }
+.trip-intro p { font-size: .9rem; color: var(--text-secondary); line-height: 1.95; padding-top: 6px; white-space: pre-line; overflow-wrap: anywhere; }
+.album-heading { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin: 42px 0 25px; padding-bottom: 24px; border-bottom: 1px solid var(--border); }
+.album-heading h2 { font-family: var(--font-display); font-weight: 600; font-size: 1.55rem; margin: 6px 0 8px; }
+.album-heading p { font-size: .8rem; color: var(--text-secondary); }
+.album-controls { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+.view-switch { display: flex; padding: 4px; gap: 3px; border: 1px solid var(--border); border-radius: 8px; }
+.view-switch button { width: 34px; height: 34px; border-radius: 5px; display: grid; place-items: center; color: var(--text-muted); }
+.view-switch button.active { background: var(--accent); color: white; }
+.view-switch svg { width: 17px; height: 17px; }
+.photo-grid { columns: 3; column-gap: 22px; }
+.photo-item { break-inside: avoid; margin-bottom: 22px; background: white; border: 1px solid #e3e4d9; border-radius: 10px; overflow: hidden; box-shadow: var(--shadow-sm); }
+.photo-open { display: block; position: relative; width: 100%; overflow: hidden; background: var(--accent-light); }
+.photo-open:focus-visible { outline-offset: -5px; }
+.photo-open img { width: 100%; transition: transform .4s; min-height: 90px; }
+.photo-open:hover img { transform: scale(1.025); }
+.photo-zoom { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(12 35 25 / 15%); opacity: 0; transition: opacity .2s; color: white; pointer-events: none; }
+.photo-zoom .icon { width: 32px; height: 32px; filter: drop-shadow(0 1px 4px #333); }
+.photo-open:hover .photo-zoom, .photo-open:focus-visible .photo-zoom { opacity: 1; }
+.photo-caption-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; gap: 8px; min-height: 53px; }
+.photo-caption-row p { color: var(--text-secondary); font-size: .76rem; line-height: 1.7; overflow-wrap: anywhere; min-width: 0; }
+.photo-actions { display: flex; flex-shrink: 0; gap: 2px; }
+.photo-actions .icon-btn { width: 32px; height: 32px; border-radius: 6px; }
+.photo-actions .icon { width: 14px; height: 14px; }
+.photo-delete:hover { color: var(--danger); background: #fff0ec; }
+.uniform-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; columns: auto; }
+.uniform-grid .photo-item { margin: 0; }
+.uniform-grid .photo-open { aspect-ratio: 1; }
+.uniform-grid .photo-open img { height: 100%; object-fit: cover; }
+.photo-error { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; min-height: 220px; font-size: .8rem; color: var(--text-secondary); }
+.photo-error .icon { width: 32px; height: 32px; }
+.upload-captions { margin-top: 20px; }
+.captions-hint { color: var(--text-secondary); font-size: .78rem; margin-bottom: 15px; }
+.caption-row { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+.caption-name { width: 120px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .73rem; color: var(--text-secondary); }
+.caption-input { font-size: .78rem; }
+.upload-limit { font-size: .75rem; color: var(--text-secondary); margin-bottom: 16px; }
+.empty-state .btn { margin-inline: 5px; }
+@media (max-width: 900px) { .photo-grid { columns: 2; } .uniform-grid { columns: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .detail-hero { min-height: 290px; } .header-info { padding: 30px 24px; } .header-info h1 { font-size: 2rem; } .detail-meta { gap: 12px 18px; font-size: .73rem; } .trip-intro { padding: 8px 15px; gap: 10px; } .album-heading { align-items: flex-start; flex-direction: column; margin-top: 30px; } .album-controls { width: 100%; justify-content: space-between; } .photo-grid { columns: 1; } .uniform-grid { columns: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .uniform-grid .photo-caption-row { flex-wrap: wrap; padding: 8px; } .caption-row { flex-direction: column; align-items: flex-start; gap: 4px; } .caption-name { width: 100%; } }
 </style>

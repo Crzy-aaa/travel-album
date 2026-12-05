@@ -1,6 +1,6 @@
 <template>
   <teleport to="body">
-    <div class="toast-wrap">
+    <div class="toast-wrap" role="status" aria-live="polite" aria-atomic="false">
       <transition-group name="toast" tag="div" class="toast-list">
         <div v-for="t in toasts" :key="t.id" :class="['toast-item', `toast-${t.type}`]">
           {{ t.message }}
@@ -21,6 +21,7 @@ import { toasts } from '../stores/toast'
   right: 24px;
   z-index: 9999;
   pointer-events: none;
+  max-width: calc(100vw - 32px);
 }
 
 .toast-list {

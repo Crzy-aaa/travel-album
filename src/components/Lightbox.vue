@@ -1,135 +1,57 @@
 <template>
-  <teleport to="body">
-    <transition name="lightbox">
-      <div v-if="show" class="lightbox" @click.self="$emit('close')">
-        <button class="lb-close" @click="$emit('close')">&times;</button>
-        <button
-          v-if="total > 1"
-          class="lb-nav lb-prev"
-          @click="$emit('prev')"
-        >&#8249;</button>
-        <div class="lb-content">
-          <img :src="src" :alt="caption" />
-          <p v-if="caption" class="lb-caption">{{ caption }}</p>
-        </div>
-        <button
-          v-if="total > 1"
-          class="lb-nav lb-next"
-          @click="$emit('next')"
-        >&#8250;</button>
-        <div v-if="total > 1" class="lb-counter">
-          {{ current + 1 }} / {{ total }}
-        </div>
-      </div>
-    </transition>
-  </teleport>
+  <dialog ref="dialog" class="lightbox" :aria-label="t('lightbox.title')" @cancel.prevent="$emit('close')" @click.self="$emit('close')" @keydown="onKey" @touchstart.passive="onTouchStart" @touchend.passive="onTouchEnd">
+    <div class="lb-toolbar"><span>{{ String(current + 1).padStart(2, '0') }} <span class="lb-total">/ {{ String(total).padStart(2, '0') }}</span></span><button class="lb-button" :aria-label="t('common.close')" @click="$emit('close')"><Icon name="close" /></button></div>
+    <button v-if="total > 1" class="lb-button lb-prev" :aria-label="t('lightbox.prev')" @click="$emit('prev')"><Icon name="back" /></button>
+    <figure class="lb-content">
+      <img v-if="!failed" :key="src" :src="src" :alt="caption || t('trip.photoAlt', { n: current + 1 })" @error="failed = true" />
+      <div v-else class="lb-error"><Icon name="photo" /><p>{{ t('trip.imageError') }}</p></div>
+      <figcaption v-if="caption">{{ caption }}</figcaption>
+    </figure>
+    <button v-if="total > 1" class="lb-button lb-next" :aria-label="t('lightbox.next')" @click="$emit('next')"><Icon name="arrow" /></button>
+    <p class="lb-hint">{{ t('lightbox.hint') }}</p>
+  </dialog>
 </template>
-
 <script setup>
-import { onMounted, onUnmounted } from 'vue'
-
-const props = defineProps({
-  show: Boolean,
-  src: String,
-  caption: { type: String, default: '' },
-  current: { type: Number, default: 0 },
-  total: { type: Number, default: 0 }
-})
-
+import { ref, watch } from 'vue'
+import { useDialog } from '../composables/useDialog'
+import { useI18n } from '../i18n'
+import Icon from './Icon.vue'
+const props = defineProps({ show: Boolean, src: String, caption: { type: String, default: '' }, current: { type: Number, default: 0 }, total: { type: Number, default: 0 } })
 const emit = defineEmits(['close', 'prev', 'next'])
-
-function onKey(e) {
-  if (!props.show) return
-  if (e.key === 'Escape') emit('close')
-  if (e.key === 'ArrowLeft') emit('prev')
-  if (e.key === 'ArrowRight') emit('next')
+const { t } = useI18n()
+const dialog = ref(null), failed = ref(false)
+useDialog(dialog, () => props.show, () => emit('close'))
+watch(() => props.src, () => { failed.value = false })
+function onKey(event) {
+  if (props.total < 2) return
+  if (event.key === 'ArrowLeft') { event.preventDefault(); emit('prev') }
+  if (event.key === 'ArrowRight') { event.preventDefault(); emit('next') }
 }
-
-onMounted(() => window.addEventListener('keydown', onKey))
-onUnmounted(() => window.removeEventListener('keydown', onKey))
+let touchStart = null
+function onTouchStart(event) { touchStart = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null }
+function onTouchEnd(event) {
+  if (!touchStart || props.total < 2 || !event.changedTouches.length) return
+  const dx = event.changedTouches[0].clientX - touchStart.x
+  const dy = event.changedTouches[0].clientY - touchStart.y
+  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) emit(dx > 0 ? 'prev' : 'next')
+  touchStart = null
+}
 </script>
-
 <style scoped>
-.lightbox {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.92);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 2000;
-}
-
-.lb-close {
-  position: absolute;
-  top: 16px;
-  right: 20px;
-  font-size: 2rem;
-  color: rgba(255, 255, 255, 0.7);
-  background: none;
-  z-index: 10;
-}
-
-.lb-close:hover {
-  color: #fff;
-}
-
-.lb-nav {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 3rem;
-  color: rgba(255, 255, 255, 0.6);
-  background: none;
-  padding: 0 16px;
-  z-index: 10;
-}
-
-.lb-nav:hover {
-  color: #fff;
-}
-
-.lb-prev { left: 8px; }
-.lb-next { right: 8px; }
-
-.lb-content {
-  max-width: 90vw;
-  max-height: 85vh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.lb-content img {
-  max-width: 90vw;
-  max-height: 80vh;
-  object-fit: contain;
-  border-radius: var(--radius-sm);
-}
-
-.lb-caption {
-  margin-top: 12px;
-  color: rgba(255, 255, 255, 0.85);
-  font-size: 0.9rem;
-  text-align: center;
-}
-
-.lb-counter {
-  position: absolute;
-  bottom: 20px;
-  left: 50%;
-  transform: translateX(-50%);
-  color: rgba(255, 255, 255, 0.5);
-  font-size: 0.85rem;
-}
-
-.lightbox-enter-active,
-.lightbox-leave-active {
-  transition: opacity 0.2s ease;
-}
-
-.lightbox-enter-from,
-.lightbox-leave-to {
-  opacity: 0;
-}
+.lightbox { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 70px 80px; border: 0; color: white; background: #12221e; overflow: auto; }
+.lightbox[open] { display: flex; align-items: center; justify-content: center; }
+.lightbox::backdrop { background: #12221e; }
+.lb-toolbar { position: absolute; top: 16px; left: 30px; right: 22px; display: flex; align-items: center; justify-content: space-between; font-size: .85rem; letter-spacing: .1em; }
+.lb-total { color: #8eaaa0; }
+.lb-button { width: 46px; height: 46px; display: grid; place-items: center; color: white; background: rgb(255 255 255 / 8%); border: 1px solid rgb(255 255 255 / 14%); border-radius: 50%; }
+.lb-button:hover { background: rgb(255 255 255 / 18%); }
+.lb-prev, .lb-next { position: absolute; top: 48%; }
+.lb-prev { left: 20px; } .lb-next { right: 20px; }
+.lb-content { display: flex; flex-direction: column; align-items: center; gap: 16px; max-width: 100%; }
+.lb-content img { max-height: calc(100dvh - 190px); max-width: 100%; object-fit: contain; border-radius: 4px; }
+figcaption { max-width: 720px; max-height: 12dvh; overflow: auto; text-align: center; font-size: .9rem; line-height: 1.8; overflow-wrap: anywhere; }
+.lb-hint { position: absolute; bottom: 20px; left: 0; width: 100%; text-align: center; color: #9db2a9; font-size: .65rem; letter-spacing: .06em; }
+.lb-error { color: #b9c9c0; text-align: center; }
+.lb-error .icon { width: 50px; height: 50px; margin-bottom: 16px; }
+@media (max-width: 600px) { .lightbox { padding: 75px 12px 115px; } .lb-prev, .lb-next { top: auto; bottom: 49px; width: 42px; height: 42px; } .lb-prev { left: calc(50% - 56px); } .lb-next { right: calc(50% - 56px); } .lb-hint { bottom: 15px; } .lb-content img { max-height: calc(100dvh - 250px); } .lb-toolbar { left: 20px; } }
 </style>

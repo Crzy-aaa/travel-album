@@ -15,7 +15,9 @@ async function request(url, options = {}) {
   }
   if (!res.ok) {
     const err = await res.json().catch(() => ({}))
-    throw new Error(err.error || `HTTP ${res.status}`)
+    const error = new Error(err.error || `HTTP ${res.status}`)
+    error.status = res.status
+    throw error
   }
   return res.json()
 }
@@ -28,7 +30,9 @@ export async function login(password) {
   })
   if (!res.ok) {
     const err = await res.json().catch(() => ({}))
-    throw new Error(err.error || 'Login failed')
+    const error = new Error(err.error || 'Login failed')
+    error.status = res.status
+    throw error
   }
   return res.json()
 }

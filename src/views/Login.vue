@@ -1,144 +1,66 @@
 <template>
   <div class="login-page">
-    <div class="login-card">
-      <div class="login-icon">✈️</div>
-      <h1 class="login-title">{{ t('nav.brand') }}</h1>
-      <p class="login-subtitle">{{ t('login.subtitle') }}</p>
+    <section class="login-story" :aria-label="t('login.title')">
+      <div class="story-overlay"></div><span class="story-kicker">THE WORLD IS A BEAUTIFUL PLACE</span>
+      <div class="story-copy"><Icon name="compass" /><h1>{{ t('login.title') }}</h1><p>{{ t('footer.note') }}</p><span class="story-line"></span><small>TAKE A BREATH. MAKE A MEMORY.</small></div>
+    </section>
+    <section class="login-card">
+      <span class="login-icon"><Icon name="lock" /></span><span class="eyebrow">{{ t('login.kicker') }}</span>
+      <h2>{{ t('login.subtitle') }}</h2><p class="login-note">{{ t('login.note') }}</p>
       <form @submit.prevent="handleLogin">
-        <div class="form-group">
-          <input
-            v-model="password"
-            type="password"
-            :placeholder="t('login.placeholder')"
-            class="login-input"
-            autofocus
-          />
-        </div>
-        <p v-if="error" class="login-error">{{ error }}</p>
-        <button type="submit" class="btn-login" :disabled="loading">
-          {{ loading ? t('login.loading') : t('login.submit') }}
-        </button>
+        <div class="form-group"><label for="admin-password">{{ t('login.password') }}</label><input id="admin-password" v-model="password" type="password" :placeholder="t('login.placeholder')" required autocomplete="current-password" :disabled="loading" :aria-invalid="!!error" :aria-describedby="error ? 'login-error' : undefined" /></div>
+        <p v-if="error" id="login-error" class="login-error" role="alert">{{ error }}</p>
+        <button type="submit" class="btn btn-primary btn-login" :disabled="loading || !password.trim()"><span>{{ loading ? t('login.loading') : t('login.submit') }}</span><Icon name="arrow" /></button>
       </form>
-    </div>
+      <router-link to="/" class="login-back"><Icon name="back" />{{ t('login.back') }}</router-link>
+    </section>
   </div>
 </template>
-
 <script setup>
 import { ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { login } from '../api'
 import { setToken } from '../stores/auth'
 import { useI18n } from '../i18n'
-
+import Icon from '../components/Icon.vue'
 const { t } = useI18n()
-const router = useRouter()
-const route = useRoute()
-
-const password = ref('')
-const loading = ref(false)
-const error = ref('')
-
+const router = useRouter(), route = useRoute()
+const password = ref(''), loading = ref(false), error = ref('')
 async function handleLogin() {
-  if (!password.value.trim()) return
+  if (!password.value.trim() || loading.value) return
   loading.value = true
   error.value = ''
   try {
     const { token } = await login(password.value)
     setToken(token)
-    const redirect = route.query.redirect || '/'
-    router.push(redirect)
+    const redirect = route.query.redirect
+    router.push(typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/')
   } catch (e) {
-    error.value = t('login.error')
-  } finally {
-    loading.value = false
-  }
+    error.value = t(e.status === 401 ? 'login.error' : e.status === 429 ? 'login.rateLimit' : 'login.networkError')
+  } finally { loading.value = false }
 }
 </script>
-
 <style scoped>
-.login-page {
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background:
-    linear-gradient(135deg, rgba(15, 23, 42, 0.6), rgba(30, 58, 95, 0.5)),
-    linear-gradient(135deg, #0ea5e9, #0284c7, #0369a1);
-  padding: 20px;
-}
-
-.login-card {
-  background: #fff;
-  border-radius: var(--radius-lg);
-  padding: 40px 36px;
-  width: 100%;
-  max-width: 380px;
-  box-shadow: var(--shadow-lg);
-  text-align: center;
-}
-
-.login-icon {
-  font-size: 2.5rem;
-  margin-bottom: 12px;
-}
-
-.login-title {
-  font-size: 1.5rem;
-  font-weight: 700;
-  margin-bottom: 6px;
-}
-
-.login-subtitle {
-  color: var(--text-secondary);
-  font-size: 0.9rem;
-  margin-bottom: 28px;
-}
-
-.form-group {
-  margin-bottom: 12px;
-}
-
-.login-input {
-  width: 100%;
-  padding: 12px 16px;
-  border: 1.5px solid var(--border);
-  border-radius: var(--radius-md);
-  font-size: 1rem;
-  text-align: center;
-  letter-spacing: 2px;
-  transition: border-color 0.15s;
-  background: var(--bg-primary);
-}
-
-.login-input:focus {
-  border-color: var(--accent);
-  outline: none;
-}
-
-.login-error {
-  color: var(--danger);
-  font-size: 0.85rem;
-  margin-bottom: 10px;
-}
-
-.btn-login {
-  width: 100%;
-  padding: 12px;
-  background: var(--accent);
-  color: #fff;
-  border-radius: var(--radius-md);
-  font-size: 0.95rem;
-  font-weight: 600;
-  transition: all 0.2s ease;
-}
-
-.btn-login:hover:not(:disabled) {
-  background: var(--accent-hover);
-  box-shadow: var(--shadow-md);
-}
-
-.btn-login:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
+.login-page { display: grid; grid-template-columns: 1fr 1fr; min-height: 570px; margin: 16px 0 20px; border: 1px solid var(--border); border-radius: 18px; overflow: hidden; background: white; }
+.login-story { position: relative; background: #355646 url('https://res.cloudinary.com/dftnxiudm/image/upload/f_auto,q_auto,w_1000/v1782477980/hero-bg_jiqzas.jpg') center / cover; color: white; display: flex; flex-direction: column; justify-content: space-between; padding: 40px; }
+.story-overlay { position: absolute; inset: 0; background: linear-gradient(0deg, rgb(16 42 28 / 85%), rgb(16 42 28 / 22%)); }
+.story-kicker, .story-copy { position: relative; }
+.story-kicker { font-size: .57rem; letter-spacing: .19em; color: #e2e9db; }
+.story-copy > .icon { width: 42px; height: 42px; margin-bottom: 23px; color: #e8c79a; }
+.story-copy h1 { font-family: var(--font-display); font-size: 2.1rem; line-height: 1.8; font-weight: 500; max-width: 380px; text-wrap: balance; margin-bottom: 16px; }
+.story-copy p { font-size: .78rem; color: #d7dfd0; }
+.story-line { display: block; width: 40px; height: 1px; background: #c6b68e; margin: 28px 0; }
+.story-copy small { font-size: .55rem; letter-spacing: .15em; color: #d7dfd0; }
+.login-card { display: flex; flex-direction: column; justify-content: center; padding: 48px 60px; }
+.login-icon { display: grid; place-items: center; background: var(--accent-light); color: var(--accent); border-radius: 14px; width: 52px; height: 52px; margin-bottom: 28px; }
+.login-card .eyebrow { font-size: .61rem; }
+.login-card h2 { font-family: var(--font-display); font-size: 1.65rem; font-weight: 600; margin: 9px 0 12px; }
+.login-note { font-size: .8rem; color: var(--text-secondary); line-height: 1.85; margin-bottom: 30px; }
+.btn-login { width: 100%; justify-content: space-between; padding-inline: 18px; margin-top: 4px; }
+.login-error { color: var(--danger); font-size: .78rem; margin: -7px 0 12px; }
+.login-back { display: inline-flex; gap: 8px; align-items: center; align-self: flex-start; margin-top: 30px; font-size: .75rem; color: var(--text-secondary); }
+.login-back:hover { color: var(--accent); }
+.login-back .icon { width: 15px; height: 15px; }
+@media (max-width: 1000px) { .login-card { padding: 40px 32px; } .login-story { padding: 32px; } }
+@media (max-width: 650px) { .login-page { grid-template-columns: 1fr; margin-top: 0; } .login-story { min-height: 230px; padding: 25px; } .story-copy > .icon, .story-line, .story-copy small, .story-copy p { display: none; } .story-copy h1 { font-size: 1.6rem; max-width: 100%; margin: 24px 0 0; } .login-card { padding: 30px 25px; } .login-icon { display: none; } }
 </style>
