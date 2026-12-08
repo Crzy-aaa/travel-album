@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test": "node --experimental-vm-modules --test tests/http.test.js tests/server.test.js",
     "server": "node server/index.js",
     "start": "concurrently \"npm run dev\" \"npm run server\"",
     "start:prod": "node server/index.js"

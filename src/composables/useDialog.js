@@ -1,4 +1,5 @@
 import { watch, nextTick, onBeforeUnmount } from 'vue'
+import { registerDialog, unregisterDialog } from '../stores/dialogs'
 
 // Native dialogs provide focus containment, Escape handling, and focus restoration.
 export function useDialog(dialog, isOpen, onClose) {
@@ -6,11 +7,20 @@ export function useDialog(dialog, isOpen, onClose) {
     await nextTick()
     const element = dialog.value
     if (!element || open !== isOpen()) return
-    if (open && !element.open) element.showModal()
-    if (!open && element.open) element.close()
+    if (open && !element.open) {
+      element.showModal()
+      registerDialog(element)
+    }
+    if (!open && element.open) {
+      unregisterDialog(element)
+      element.close()
+    }
   }, { immediate: true })
 
-  onBeforeUnmount(() => dialog.value?.close())
+  onBeforeUnmount(() => {
+    unregisterDialog(dialog.value)
+    dialog.value?.close()
+  })
 
   function onBackdrop(event) {
     if (event.target !== dialog.value) return

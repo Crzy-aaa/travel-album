@@ -1,4 +1,6 @@
 import 'dotenv/config'
+import { randomUUID } from 'node:crypto'
+import { apiError, sendError, tripFields } from './errors.js'
 import express from 'express'
 import cors from 'cors'
 import multer from 'multer'
@@ -23,9 +25,9 @@ const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin'
 
 // ============ MongoDB ============
 
-mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/travel-album')
-  .then(() => console.log('MongoDB connected'))
-  .catch(err => { console.error('MongoDB error:', err); process.exit(1) })
+const databaseReady = mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/travel-album', {
+  serverSelectionTimeoutMS: 15000
+})
 
 const photoSchema = new mongoose.Schema({
   id:       { type: String, required: true },
@@ -57,8 +59,8 @@ const Trip = mongoose.model('Trip', tripSchema)
 function uploadToCloudinary(buffer, folder) {
   return new Promise((resolve, reject) => {
     cloudinary.uploader.upload_stream(
-      { folder: `travel-album/${folder}`, resource_type: 'image' },
-      (err, result) => err ? reject(err) : resolve(result)
+      { folder: `travel-album/${folder}`, resource_type: 'image', timeout: 60000 },
+      (err, result) => err ? reject(apiError(502, 'UPLOAD_FAILED')) : resolve(result)
     ).end(buffer)
   })
 }
@@ -121,12 +123,12 @@ const upload = multer({
   limits: { fileSize: 20 * 1024 * 1024 },
   fileFilter(req, file, cb) {
     if (file.mimetype.startsWith('image/')) cb(null, true)
-    else cb(new Error('Only image files are allowed'))
+    else cb(apiError(400, 'INVALID_IMAGE'))
   }
 })
 
 function newId() {
-  return crypto.randomUUID()
+  return randomUUID()
 }
 
 // ============ API Routes ============
@@ -136,7 +138,7 @@ app.get('/api/trips', async (req, res) => {
     const trips = await Trip.find().sort({ createdAt: -1 }).lean()
     res.json(trips.map(({ photos, ...t }) => ({ ...t, photosCount: photos.length })))
   } catch (e) {
-    res.status(500).json({ error: e.message })
+    sendError(req, res, e)
   }
 })
 
@@ -146,13 +148,13 @@ app.get('/api/trips/:id', async (req, res) => {
     if (!trip) return res.status(404).json({ error: 'Trip not found' })
     res.json(trip)
   } catch (e) {
-    res.status(500).json({ error: e.message })
+    sendError(req, res, e)
   }
 })
 
 app.post('/api/trips', authMiddleware, upload.single('cover'), async (req, res) => {
   try {
-    const { title, location, date, description } = req.body
+    const { title, location, date, description } = tripFields(req.body)
     const id = newId()
     let cover = ''
     let coverPublicId = ''
@@ -168,32 +170,31 @@ app.post('/api/trips', authMiddleware, upload.single('cover'), async (req, res) 
     })
     res.json(trip.toObject())
   } catch (e) {
-    res.status(500).json({ error: e.message })
+    sendError(req, res, e)
   }
 })
 
 app.put('/api/trips/:id', authMiddleware, upload.single('cover'), async (req, res) => {
   try {
-    const { title, location, date, description } = req.body
-    const update = {}
-    if (title !== undefined) update.title = title
-    if (location !== undefined) update.location = location
-    if (date !== undefined) update.date = date
-    if (description !== undefined) update.description = description
-
+    const update = tripFields(req.body, true)
+    const trip = await Trip.findOne({ id: req.params.id })
+    if (!trip) return res.status(404).json({ error: 'Trip not found' })
+    const oldCoverId = trip.coverPublicId
     if (req.file) {
-      const existing = await Trip.findOne({ id: req.params.id }).lean()
-      if (existing?.coverPublicId) await deleteFromCloudinary(existing.coverPublicId)
       const result = await uploadToCloudinary(req.file.buffer, 'covers')
       update.cover = result.secure_url
       update.coverPublicId = result.public_id
     }
-
-    const trip = await Trip.findOneAndUpdate({ id: req.params.id }, update, { new: true }).lean()
-    if (!trip) return res.status(404).json({ error: 'Trip not found' })
-    res.json(trip)
+    Object.assign(trip, update)
+    await trip.save()
+    // A cover may refer to a photo in the album. Only remove unused files,
+    // and only after the replacement has uploaded and the document is saved.
+    if (req.file && oldCoverId && oldCoverId !== trip.coverPublicId && !trip.photos.some(photo => photo.publicId === oldCoverId)) {
+      await deleteFromCloudinary(oldCoverId).catch(() => console.error('[Cloudinary] Unused cover cleanup failed'))
+    }
+    res.json(trip.toObject())
   } catch (e) {
-    res.status(500).json({ error: e.message })
+    sendError(req, res, e)
   }
 })
 
@@ -202,18 +203,14 @@ app.delete('/api/trips/:id', authMiddleware, async (req, res) => {
     const trip = await Trip.findOne({ id: req.params.id })
     if (!trip) return res.status(404).json({ error: 'Trip not found' })
 
-    // 清理 Cloudinary 图片
-    const deletes = []
-    if (trip.coverPublicId) deletes.push(deleteFromCloudinary(trip.coverPublicId))
-    trip.photos.forEach(p => {
-      if (p.publicId) deletes.push(deleteFromCloudinary(p.publicId))
-    })
-    await Promise.allSettled(deletes)
-
+    // Only delete files after database deletion succeeds.
+    const publicIds = new Set([trip.coverPublicId, ...trip.photos.map(photo => photo.publicId)].filter(Boolean))
     await Trip.deleteOne({ id: req.params.id })
+    const cleanup = await Promise.allSettled([...publicIds].map(deleteFromCloudinary))
+    if (cleanup.some(result => result.status === 'rejected')) console.error('[Cloudinary] Deleted trip cleanup incomplete')
     res.json({ success: true })
   } catch (e) {
-    res.status(500).json({ error: e.message })
+    sendError(req, res, e)
   }
 })
 
@@ -226,9 +223,15 @@ app.post('/api/trips/:tripId/photos', authMiddleware, upload.array('photos', 20)
       ? (Array.isArray(req.body.captions) ? req.body.captions : [req.body.captions])
       : []
 
-    const uploads = await Promise.all(
+    if (!req.files?.length) throw apiError(400, 'INVALID_IMAGE')
+    const results = await Promise.allSettled(
       req.files.map(f => uploadToCloudinary(f.buffer, req.params.tripId))
     )
+    const uploads = results.filter(result => result.status === 'fulfilled').map(result => result.value)
+    if (uploads.length !== results.length) {
+      await Promise.allSettled(uploads.map(result => deleteFromCloudinary(result.public_id)))
+      throw apiError(502, 'UPLOAD_FAILED')
+    }
 
     const newPhotos = uploads.map((result, i) => ({
       id: newId(),
@@ -247,7 +250,7 @@ app.post('/api/trips/:tripId/photos', authMiddleware, upload.array('photos', 20)
 
     res.json(newPhotos)
   } catch (e) {
-    res.status(500).json({ error: e.message })
+    sendError(req, res, e)
   }
 })
 
@@ -264,7 +267,7 @@ app.put('/api/trips/:tripId/photos/:photoId', authMiddleware, async (req, res) =
     await trip.save()
     res.json(photo.toObject())
   } catch (e) {
-    res.status(500).json({ error: e.message })
+    sendError(req, res, e)
   }
 })
 
@@ -274,14 +277,26 @@ app.delete('/api/trips/:tripId/photos/:photoId', authMiddleware, async (req, res
     if (!trip) return res.status(404).json({ error: 'Trip not found' })
 
     const photo = trip.photos.find(p => p.id === req.params.photoId)
-    if (photo?.publicId) await deleteFromCloudinary(photo.publicId)
-
+    if (!photo) return res.status(404).json({ error: 'Photo not found' })
     trip.photos = trip.photos.filter(p => p.id !== req.params.photoId)
+    if ((photo.publicId && trip.coverPublicId === photo.publicId) || trip.cover === photo.src) {
+      trip.cover = trip.photos[0]?.src || ''
+      trip.coverPublicId = trip.photos[0]?.publicId || ''
+    }
     await trip.save()
+    if (photo.publicId && photo.publicId !== trip.coverPublicId && !trip.photos.some(item => item.publicId === photo.publicId)) {
+      await deleteFromCloudinary(photo.publicId).catch(() => console.error('[Cloudinary] Unused photo cleanup failed'))
+    }
     res.json({ success: true })
   } catch (e) {
-    res.status(500).json({ error: e.message })
+    sendError(req, res, e)
   }
+})
+
+app.use('/api', (req, res) => res.status(404).json({ error: 'API not found' }))
+app.use((error, req, res, next) => {
+  if (res.headersSent) return next(error)
+  sendError(req, res, error)
 })
 
 // ============ 生产环境托管前端 ============
@@ -294,6 +309,10 @@ if (IS_PROD) {
   })
 }
 
-app.listen(PORT, () => {
-  console.log(`Server running at http://localhost:${PORT}`)
+databaseReady.then(() => {
+  console.log('MongoDB connected')
+  app.listen(PORT, () => console.log(`Server running on port ${PORT}`))
+}).catch(() => {
+  console.error('FATAL: MongoDB connection failed. Check database availability and network access.')
+  process.exit(1)
 })

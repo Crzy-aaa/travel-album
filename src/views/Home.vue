@@ -90,7 +90,7 @@
     </section>
 
     <!-- Create Trip Modal -->
-    <Modal :show="showCreate" :busy="creating" :title="t('home.form.title')" @close="showCreate = false">
+    <Modal :show="showCreate" :busy="creating" :error="createError" :title="t('home.form.title')" @close="showCreate = false">
       <form @submit.prevent="handleCreate">
         <div class="form-group">
           <label for="create-title">{{ t('home.form.name') }}</label>
@@ -124,7 +124,7 @@
     </Modal>
 
     <!-- Edit Trip Modal -->
-    <Modal :show="showEdit" :busy="editing" :title="t('home.form.editTitle')" @close="showEdit = false">
+    <Modal :show="showEdit" :busy="editing" :error="editError" :title="t('home.form.editTitle')" @close="showEdit = false">
       <form @submit.prevent="handleEdit">
         <div class="form-group">
           <label for="edit-title">{{ t('home.form.name') }}</label>
@@ -164,6 +164,7 @@ import { ref, computed, nextTick, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { fetchTrips, createTrip, updateTrip, deleteTrip } from '../api'
 import { useI18n } from '../i18n'
+import { errorMessage } from '../feedback'
 import { loggedIn } from '../stores/auth'
 import { toastSuccess, toastError } from '../stores/toast'
 import { showConfirm } from '../stores/confirm'
@@ -208,6 +209,8 @@ const filteredTrips = computed(() => {
 })
 const showCreate = ref(false)
 const creating = ref(false)
+const createError = ref('')
+watch(showCreate, open => { if (open) createError.value = '' })
 const uploader = ref(null)
 const coverFile = ref(null)
 
@@ -216,6 +219,7 @@ const form = ref({ title: '', location: '', date: '', description: '' })
 // Edit state
 const showEdit = ref(false)
 const editing = ref(false)
+const editError = ref('')
 const editingId = ref(null)
 const editForm = ref({ title: '', location: '', date: '', description: '' })
 const editUploader = ref(null)
@@ -239,31 +243,38 @@ function onCoverSelect(files) {
 }
 
 async function handleCreate() {
-  if (creating.value || !form.value.title.trim()) return
+  if (creating.value) return
+  createError.value = ''
+  if (!form.value.title.trim()) { createError.value = t('feedback.title'); return }
   creating.value = true
   try {
     const fd = new FormData()
-    fd.append('title', form.value.title)
+    fd.append('title', form.value.title.trim())
     fd.append('location', form.value.location)
     fd.append('date', form.value.date)
     fd.append('description', form.value.description)
     if (coverFile.value) fd.append('cover', coverFile.value)
 
-    await createTrip(fd)
+    const created = await createTrip(fd)
+    trips.value = [{ ...created, photosCount: created.photos?.length ?? 0 }, ...trips.value.filter(trip => trip.id !== created.id)]
+    search.value = ''
+    selectedYear.value = ''
+    sortOrder.value = 'newest'
+    loadError.value = false
     form.value = { title: '', location: '', date: '', description: '' }
     coverFile.value = null
     uploader.value?.reset()
     showCreate.value = false
-    await loadTrips()
     toastSuccess(t('home.form.createSuccess'))
-  } catch {
-    toastError(t('home.form.createFail'))
+  } catch (error) {
+    createError.value = errorMessage(error, t, 'home.form.createFail')
   } finally {
     creating.value = false
   }
 }
 
 function openEdit(trip) {
+  editError.value = ''
   editingId.value = trip.id
   editForm.value = { title: trip.title, location: trip.location, date: trip.date, description: trip.description }
   editCoverFile.value = null
@@ -272,21 +283,23 @@ function openEdit(trip) {
 }
 
 async function handleEdit() {
-  if (editing.value || !editForm.value.title.trim()) return
+  if (editing.value) return
+  editError.value = ''
+  if (!editForm.value.title.trim()) { editError.value = t('feedback.title'); return }
   editing.value = true
   try {
     const fd = new FormData()
-    fd.append('title', editForm.value.title)
+    fd.append('title', editForm.value.title.trim())
     fd.append('location', editForm.value.location)
     fd.append('date', editForm.value.date)
     fd.append('description', editForm.value.description)
     if (editCoverFile.value) fd.append('cover', editCoverFile.value)
-    await updateTrip(editingId.value, fd)
+    const updated = await updateTrip(editingId.value, fd)
+    trips.value = trips.value.map(trip => trip.id === updated.id ? { ...updated, photosCount: updated.photos?.length ?? trip.photosCount } : trip)
     showEdit.value = false
-    await loadTrips()
     toastSuccess(t('home.form.saveSuccess'))
-  } catch {
-    toastError(t('home.form.saveFail'))
+  } catch (error) {
+    editError.value = errorMessage(error, t, 'home.form.saveFail')
   } finally {
     editing.value = false
   }
@@ -298,9 +311,10 @@ async function confirmDelete(trip) {
   deletingTripId.value = trip.id
   try {
     await deleteTrip(trip.id)
-    await loadTrips()
-  } catch {
-    toastError(t('home.form.saveFail'))
+    trips.value = trips.value.filter(item => item.id !== trip.id)
+    toastSuccess(t('feedback.tripDeleted'))
+  } catch (error) {
+    toastError(errorMessage(error, t, 'feedback.deleteFail'))
   } finally {
     deletingTripId.value = null
   }

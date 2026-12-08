@@ -342,6 +342,51 @@ Object.assign(messages.en, {
   "lightbox.retry": "Reload photo"
 })
 
+Object.assign(messages.zh, {
+  "feedback.notifications": "操作提示",
+  "feedback.input": "填写的内容格式不正确，请检查后重试。",
+  "feedback.failed": "操作未完成",
+  "feedback.processing": "正在处理，请稍候",
+  "feedback.wait": "正在等待服务器响应，请勿重复提交。首次唤醒服务或上传图片可能需要更长时间。",
+  "feedback.timeout": "等待服务器超时。操作可能已经完成，请关闭弹窗并刷新列表确认后再重试，避免重复创建或上传。",
+  "feedback.network": "网络连接中断，未能确认操作结果。请检查网络，并刷新确认是否已保存后再重试。",
+  "feedback.uncertain": "未收到有效的服务器响应。请刷新确认是否已保存后再重试。",
+  "feedback.title": "请输入有效的旅行标题，不能只包含空格。",
+  "feedback.image": "文件无法识别为图片，请重新选择图片。",
+  "feedback.fileSize": "图片过大，每张图片不能超过 20 MB。",
+  "feedback.fileCount": "一次最多上传 20 张照片，请减少图片数量。",
+  "feedback.upload": "图片上传服务暂时失败，内容尚未保存，请稍后重试。",
+  "feedback.database": "数据库暂时无法连接。请稍后刷新确认操作结果后再重试。",
+  "feedback.auth": "登录已过期，请先关闭弹窗并重新登录后再操作。",
+  "feedback.notFound": "旅行或照片已不存在，请刷新页面确认。",
+  "feedback.unavailable": "服务器暂时不可用，可能正在启动或重启。请稍后刷新确认操作结果后再重试。",
+  "feedback.tripDeleted": "旅行已删除",
+  "feedback.photoDeleted": "照片已删除",
+  "feedback.deleteFail": "删除失败，请刷新确认后再重试。"
+})
+Object.assign(messages.en, {
+  "feedback.notifications": "Notifications",
+  "feedback.input": "Some fields have an invalid format. Check your entries and try again.",
+  "feedback.failed": "Action not completed",
+  "feedback.processing": "Working on it",
+  "feedback.wait": "Waiting for the server. Please do not submit again. Waking the service or uploading images may take longer.",
+  "feedback.timeout": "The server took too long. The action may have completed. Close this dialog and refresh to check before retrying to avoid duplicates.",
+  "feedback.network": "The connection was interrupted. Check your connection and refresh to see whether your changes were saved before retrying.",
+  "feedback.uncertain": "No valid response was received. Refresh to check whether your changes were saved before retrying.",
+  "feedback.title": "Enter a travel title containing more than spaces.",
+  "feedback.image": "The file could not be read as an image. Choose another image.",
+  "feedback.fileSize": "Each image must be 20 MB or smaller.",
+  "feedback.fileCount": "Upload up to 20 photos at a time.",
+  "feedback.upload": "The image service is unavailable. Your changes were not saved. Try again later.",
+  "feedback.database": "The database is temporarily unavailable. Refresh to check the result before retrying.",
+  "feedback.auth": "Your session has expired. Close the dialog and sign in again.",
+  "feedback.notFound": "This journey or photo no longer exists. Refresh the page.",
+  "feedback.unavailable": "The server may be waking up or restarting. Refresh to check the result before retrying.",
+  "feedback.tripDeleted": "Journey deleted",
+  "feedback.photoDeleted": "Photo deleted",
+  "feedback.deleteFail": "Deletion failed. Refresh to check the result before retrying."
+})
+
 const state = reactive({
   locale: localStorage.getItem('locale') === 'en' ? 'en' : 'zh'
 })

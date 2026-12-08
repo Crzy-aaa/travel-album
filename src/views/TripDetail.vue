@@ -37,10 +37,11 @@
     </div>
 
     <!-- Edit Caption Modal -->
-    <Modal :show="!!editCaptionPhoto" :busy="savingCaption" :title="t('trip.editCaption')" width="400px" @close="editCaptionPhoto = null">
+    <Modal :show="!!editCaptionPhoto" :busy="savingCaption" :error="captionError" :title="t('trip.editCaption')" width="400px" @close="editCaptionPhoto = null">
       <div class="form-group">
         <input
           v-model="editCaptionText"
+          :disabled="savingCaption"
           type="text"
           :placeholder="t('trip.upload.captionPh')" :aria-label="t('trip.editCaption')"
           class="caption-edit-input"
@@ -55,7 +56,7 @@
     </Modal>
 
     <!-- Upload Modal -->
-    <Modal :show="showUpload" :busy="uploading" :title="t('trip.upload.title')" width="560px" @close="showUpload = false">
+    <Modal :show="showUpload" :busy="uploading" :error="uploadError" :title="t('trip.upload.title')" width="560px" @close="showUpload = false">
       <p class="upload-limit">{{ t('trip.upload.limit') }}</p>
       <PhotoUploader
         :disabled="uploading"
@@ -109,6 +110,7 @@ import { ref, reactive, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { fetchTrip, uploadPhotos, updatePhoto, deletePhoto } from '../api'
 import { useI18n } from '../i18n'
+import { errorMessage } from '../feedback'
 import { loggedIn } from '../stores/auth'
 import { toastSuccess, toastError } from '../stores/toast'
 import { showConfirm } from '../stores/confirm'
@@ -128,6 +130,9 @@ watch(layout, value => localStorage.setItem('travel_photo_layout', value))
 const savingCaption = ref(false)
 const showUpload = ref(false)
 const uploading = ref(false)
+const uploadError = ref('')
+const captionError = ref('')
+watch(showUpload, open => { if (open) uploadError.value = '' })
 const uploader = ref(null)
 const selectedFiles = ref([])
 const captions = ref([])
@@ -163,6 +168,7 @@ function onPhotosSelect(files) {
 
 async function handleUpload() {
   if (uploading.value || selectedFiles.value.length === 0) return
+  uploadError.value = ''
   uploading.value = true
   try {
     const fd = new FormData()
@@ -170,13 +176,17 @@ async function handleUpload() {
     captions.value.forEach(c => fd.append('captions', c))
     const newPhotos = await uploadPhotos(route.params.id, fd)
     trip.value.photos.push(...newPhotos)
+    if (!trip.value.cover && newPhotos.length) {
+      trip.value.cover = newPhotos[0].src
+      trip.value.coverPublicId = newPhotos[0].publicId
+    }
     selectedFiles.value = []
     captions.value = []
     uploader.value?.reset()
     showUpload.value = false
     toastSuccess(t('trip.upload.success'))
-  } catch {
-    toastError(t('trip.upload.fail'))
+  } catch (error) {
+    uploadError.value = errorMessage(error, t, 'trip.upload.fail')
   } finally {
     uploading.value = false
   }
@@ -187,16 +197,23 @@ async function handleDeletePhoto(photoId) {
   if (!ok) return
   deletingId.value = photoId
   try {
+    const deleted = trip.value.photos.find(photo => photo.id === photoId)
     await deletePhoto(route.params.id, photoId)
     trip.value.photos = trip.value.photos.filter(p => p.id !== photoId)
-  } catch {
-    toastError(t('trip.photo.deleteFail'))
+    if (deleted?.src === trip.value.cover) {
+      trip.value.cover = trip.value.photos[0]?.src || ''
+      trip.value.coverPublicId = trip.value.photos[0]?.publicId || ''
+    }
+    toastSuccess(t('feedback.photoDeleted'))
+  } catch (error) {
+    toastError(errorMessage(error, t, 'trip.photo.deleteFail'))
   } finally {
     deletingId.value = null
   }
 }
 
 function openEditCaption(photo) {
+  captionError.value = ''
   editCaptionPhoto.value = photo
   editCaptionText.value = photo.caption
 }
@@ -210,14 +227,15 @@ function onCaptionEnter(event) {
 async function handleSaveCaption() {
   const photo = editCaptionPhoto.value
   if (!photo || savingCaption.value) return
+  captionError.value = ''
   savingCaption.value = true
   try {
     await updatePhoto(route.params.id, photo.id, { caption: editCaptionText.value })
     photo.caption = editCaptionText.value
     editCaptionPhoto.value = null
     toastSuccess(t('trip.caption.updated'))
-  } catch {
-    toastError(t('trip.caption.updateFail'))
+  } catch (error) {
+    captionError.value = errorMessage(error, t, 'trip.caption.updateFail')
   } finally {
     savingCaption.value = false
   }
