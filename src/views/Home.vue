@@ -2,42 +2,55 @@
   <div class="home">
     <section class="hero" :aria-label="t('home.title')">
       <div class="hero-content">
-        <span class="hero-kicker"><span></span> {{ t('home.kicker') }}</span>
+        <span class="eyebrow"><span class="kicker-line"></span>{{ t('home.kicker') }}</span>
         <h1>{{ t('home.headline1') }}<br /><em>{{ t('home.headline2') }}</em></h1>
-        <p class="hero-subtitle">{{ t('home.subtitle') }}</p>
-        <a href="#journeys" class="btn btn-hero">{{ t('home.explore') }}<Icon name="arrow" /></a>
+        <p class="hero-subtitle">{{ t('home.editorialNote') }}</p>
+        <a href="#journeys" class="btn btn-primary hero-cta">{{ t('home.explore') }}<Icon name="arrow" /></a>
+        <div class="hero-footnote"><Icon name="compass" /><span>{{ t('home.heroNote') }}</span></div>
       </div>
-      <div class="hero-stamp" aria-hidden="true"><Icon name="compass" /><span>GO SOMEWHERE<br />FEEL SOMETHING</span></div>
-      <div class="hero-bottom"><span><Icon name="pin" /> {{ t('home.heroNote') }}</span><span class="hero-index">THE TRAVEL JOURNAL — 01</span></div>
+      <div class="hero-visual">
+        <TravelImage :src="heroImage" :alt="featuredTrip?.title || t('home.heroImageAlt')" ratio="5 / 4" sizes="(max-width: 760px) 100vw, 55vw" eager />
+        <span class="visual-label" aria-hidden="true">POSTCARDS FROM THE ROAD</span>
+        <router-link v-if="featuredTrip && !loading && !loadError" :to="`/trip/${featuredTrip.id}`" class="featured-caption">
+          <span><span class="featured-label">{{ t('home.latestJourney') }}<span v-if="featuredTrip.date"> · {{ featuredTrip.date }}</span></span><strong>{{ featuredTrip.title }}</strong><span class="featured-location" v-if="featuredTrip.location"><Icon name="pin" />{{ featuredTrip.location }}</span></span>
+          <span class="featured-arrow"><Icon name="arrow" /></span>
+        </router-link>
+        <div v-else class="visual-note"><Icon name="plane" />{{ t('home.summaryNote') }}</div>
+      </div>
     </section>
 
     <div class="journal-summary">
-      <span class="summary-note"><Icon name="heart" /> {{ t('home.summaryNote') }}</span>
-      <div class="summary-numbers" v-if="!loading && !loadError">
-        <span><strong>{{ trips.length }}</strong> {{ t('home.tripUnit') }}</span>
-        <span><strong>{{ totalPhotos }}</strong> {{ t('home.photoUnit') }}</span>
-        <span><strong>{{ locationCount }}</strong> {{ t('home.locationUnit') }}</span>
-      </div>
+      <div class="summary-note"><span class="eyebrow">A LITTLE COLLECTION OF LIFE</span><p>{{ t('home.summaryNote') }}</p></div>
+      <dl class="summary-numbers" v-if="!loading && !loadError">
+        <div><dt>{{ t('home.tripUnit') }}</dt><dd>{{ String(trips.length).padStart(2, '0') }}</dd></div>
+        <div><dt>{{ t('home.photoUnit') }}</dt><dd>{{ String(totalPhotos).padStart(2, '0') }}</dd></div>
+        <div><dt>{{ t('home.locationUnit') }}</dt><dd>{{ String(locationCount).padStart(2, '0') }}</dd></div>
+      </dl>
+      <div v-else-if="loading" class="summary-loading skeleton" aria-hidden="true"></div>
     </div>
 
     <section id="journeys" class="trips-section" :aria-busy="loading">
       <div class="section-heading">
-        <div><span class="eyebrow">COLLECTING MOMENTS</span><h2>{{ t('home.collection') }}<span v-if="!loading && !loadError" class="section-count">{{ String(trips.length).padStart(2, '0') }}</span></h2><p>{{ t('home.collectionNote') }}</p></div>
+        <div><span class="eyebrow">01 / THE JOURNAL</span><h2>{{ t('home.collection') }}</h2><p>{{ t('home.collectionNote') }}</p></div>
         <button v-if="loggedIn" class="btn btn-primary" @click="showCreate = true"><Icon name="plus" />{{ t('home.createTrip') }}</button>
       </div>
       <div class="collection-toolbar">
-        <div class="year-tabs" :aria-label="t('home.filterYear')">
-          <button :class="{ selected: !selectedYear }" :aria-pressed="!selectedYear" @click="selectedYear = ''">{{ t('home.allTrips') }}</button>
+        <div class="year-tabs" role="group" :aria-label="t('home.filterYear')">
+          <button :class="{ selected: !selectedYear }" :aria-pressed="!selectedYear" @click="selectedYear = ''">{{ t('home.allTrips') }}<span>{{ trips.length }}</span></button>
           <button v-for="year in years" :key="year" :class="{ selected: selectedYear === year }" :aria-pressed="selectedYear === year" @click="selectedYear = year">{{ year }}</button>
         </div>
         <div class="collection-controls">
-          <div class="search-field"><Icon name="search" /><input v-model="search" type="search" :aria-label="t('home.search')" :placeholder="t('home.search')" /></div>
-          <select v-model="sortOrder" :aria-label="t('home.sort')"><option value="newest">{{ t('home.newest') }}</option><option value="oldest">{{ t('home.oldest') }}</option><option value="photos">{{ t('home.mostPhotos') }}</option></select>
+          <div class="search-control"><label for="journey-search">{{ t('home.searchLabel') }}</label><div class="search-field"><Icon name="search" /><input id="journey-search" ref="searchInput" v-model="search" type="search" :placeholder="t('home.search')" /></div></div>
+          <div class="sort-control"><label for="journey-sort">{{ t('home.sort') }}</label><select id="journey-sort" v-model="sortOrder"><option value="newest">{{ t('home.newest') }}</option><option value="oldest">{{ t('home.oldest') }}</option><option value="photos">{{ t('home.mostPhotos') }}</option></select></div>
         </div>
+      </div>
+      <div v-if="!loading && !loadError" class="collection-status">
+        <p role="status" aria-live="polite" aria-atomic="true">{{ t('home.results', { n: filteredTrips.length, total: trips.length }) }}</p>
+        <button v-if="hasFilters" class="reset-filters" @click="resetFilters"><Icon name="close" />{{ t('home.resetFilters') }}</button>
       </div>
 
       <div v-if="loading" class="trips-grid" role="status" :aria-label="t('home.loading')">
-        <div v-for="i in 6" :key="i" class="trip-card skeleton-card"><div class="skeleton card-cover-skeleton"></div><div class="card-body"><div class="skeleton" style="height:22px;width:65%;margin-bottom:14px"></div><div class="skeleton" style="height:14px;width:45%;margin-bottom:20px"></div><div class="skeleton" style="height:14px;width:80%"></div></div></div>
+        <div v-for="i in 3" :key="i" class="trip-card skeleton-card"><div class="skeleton card-cover-skeleton"></div><div class="card-body"><div class="skeleton" style="height:24px;width:65%;margin-bottom:16px"></div><div class="skeleton" style="height:16px;width:45%;margin-bottom:24px"></div><div class="skeleton" style="height:16px;width:80%"></div></div></div>
       </div>
       <div v-else-if="loadError" class="empty-state" role="alert">
         <div class="empty-icon"><Icon name="globe" /></div><h3>{{ t('common.loadError') }}</h3><p>{{ t('common.loadErrorNote') }}</p><button class="btn btn-primary" @click="loadTrips">{{ t('common.retry') }}</button>
@@ -46,22 +59,21 @@
         <div class="empty-icon"><Icon name="compass" /></div><h3>{{ t('home.empty.title') }}</h3><p>{{ loggedIn ? t('home.empty.desc') : t('home.empty.visitor') }}</p><button v-if="loggedIn" class="btn btn-primary" @click="showCreate = true"><Icon name="plus" />{{ t('home.createTrip') }}</button>
       </div>
       <div v-else-if="filteredTrips.length === 0" class="empty-state">
-        <div class="empty-icon"><Icon name="search" /></div><h3>{{ t('home.noResults') }}</h3><p>{{ t('home.noResultsNote') }}</p><button class="btn btn-outline" @click="search = ''; selectedYear = ''">{{ t('home.clearFilters') }}</button>
+        <div class="empty-icon"><Icon name="search" /></div><h3>{{ t('home.noResults') }}</h3><p>{{ t('home.noResultsNote') }}</p><button class="btn btn-outline" @click="resetFilters">{{ t('home.clearFilters') }}</button>
       </div>
-      <div v-else class="trips-grid">
-        <article v-for="(trip, index) in filteredTrips" :key="trip.id" class="trip-card">
+      <div v-else class="trips-grid" :class="{ 'single-journey': filteredTrips.length === 1 }">
+        <article v-for="trip in filteredTrips" :key="trip.id" class="trip-card">
           <router-link :to="`/trip/${trip.id}`" class="card-link" :aria-label="t('home.viewTrip', { title: trip.title })">
             <div class="card-cover">
-              <img v-if="trip.cover && !failedCovers.has(trip.id)" :src="cdnUrl(trip.cover, 'f_auto,q_auto,w_800')" :alt="trip.title" loading="lazy" @error="failedCovers.add(trip.id)" />
-              <div v-else class="card-cover-placeholder"><Icon name="compass" /><span>{{ t('home.coverPlaceholder') }}</span></div>
+              <TravelImage :src="trip.cover" :alt="trip.title" ratio="3 / 2" :sizes="filteredTrips.length === 1 ? '(max-width: 760px) 100vw, 55vw' : '(max-width: 600px) 100vw, (max-width: 1000px) 50vw, 33vw'" />
               <span v-if="trip.date" class="card-date"><Icon name="calendar" />{{ trip.date }}</span>
-              <span class="card-open"><Icon name="arrow" /></span>
             </div>
             <div class="card-body">
-              <div class="card-number">JOURNEY {{ String(index + 1).padStart(2, '0') }}</div>
+              <span class="card-number">{{ t('home.journeyLabel') }} / {{ trip.date?.slice(0, 4) || '—' }}</span>
               <h3 class="card-title">{{ trip.title }}</h3>
               <span class="card-location"><Icon name="pin" />{{ trip.location || t('home.locationUnknown') }}</span>
               <p class="card-desc">{{ trip.description || t('home.descriptionEmpty') }}</p>
+              <span class="card-discover">{{ t('home.view') }}<Icon name="arrow" /></span>
             </div>
           </router-link>
           <div class="card-footer">
@@ -70,7 +82,7 @@
               <button class="icon-btn" @click="openEdit(trip)" :title="t('home.edit')" :aria-label="t('home.edit')"><Icon name="edit" /></button>
               <button class="icon-btn btn-icon-danger" @click="confirmDelete(trip)" :disabled="deletingTripId === trip.id" :title="t('home.delete')" :aria-label="t('home.delete')"><Icon name="trash" /></button>
             </div>
-            <router-link v-else :to="`/trip/${trip.id}`" class="card-view">{{ t('home.view') }} <Icon name="arrow" /></router-link>
+            <Icon v-else name="compass" class="footer-compass" />
           </div>
         </article>
       </div>
@@ -148,7 +160,7 @@
 </template>
 
 <script setup>
-import { ref, computed, reactive, onMounted, watch } from 'vue'
+import { ref, computed, nextTick, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { fetchTrips, createTrip, updateTrip, deleteTrip } from '../api'
 import { useI18n } from '../i18n'
@@ -158,7 +170,7 @@ import { showConfirm } from '../stores/confirm'
 import Modal from '../components/Modal.vue'
 import PhotoUploader from '../components/PhotoUploader.vue'
 import Icon from '../components/Icon.vue'
-import { cdnUrl } from '../utils'
+import TravelImage from '../components/TravelImage.vue'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -170,7 +182,17 @@ const loadError = ref(false)
 const search = ref('')
 const selectedYear = ref('')
 const sortOrder = ref('newest')
-const failedCovers = reactive(new Set())
+const searchInput = ref(null)
+const hasFilters = computed(() => Boolean(search.value.trim() || selectedYear.value))
+const featuredTrip = computed(() => [...trips.value].sort((a, b) =>
+  (b.date || b.createdAt || '').localeCompare(a.date || a.createdAt || ''))[0])
+const heroImage = computed(() => featuredTrip.value?.cover || 'https://res.cloudinary.com/dftnxiudm/image/upload/v1782477980/hero-bg_jiqzas.jpg')
+async function resetFilters() {
+  search.value = ''
+  selectedYear.value = ''
+  await nextTick()
+  searchInput.value?.focus()
+}
 const years = computed(() => [...new Set(trips.value.map(trip => trip.date?.match(/^\d{4}/)?.[0]).filter(Boolean))].sort().reverse())
 const totalPhotos = computed(() => trips.value.reduce((sum, trip) => sum + (trip.photosCount || 0), 0))
 const locationCount = computed(() => new Set(trips.value.map(trip => trip.location?.trim()).filter(Boolean)).size)
@@ -299,79 +321,98 @@ watch(() => route.query.create, (val) => {
 </script>
 
 <style scoped>
-.hero { position: relative; min-height: 464px; overflow: hidden; border-radius: 18px; background: linear-gradient(90deg, rgb(12 35 31 / 80%), rgb(15 39 35 / 25%)), url('https://res.cloudinary.com/dftnxiudm/image/upload/f_auto,q_auto,w_1920/v1782477980/hero-bg_jiqzas.jpg') center 55% / cover; color: white; }
-.hero { background-color: #274438; }
-.hero-content { position: relative; z-index: 1; padding: 54px 56px 86px; max-width: 740px; }
-.hero-kicker { display: flex; gap: 9px; align-items: center; font-size: .65rem; letter-spacing: .19em; color: #eceee5; }
-.hero-kicker > span { width: 6px; height: 6px; border-radius: 50%; background: #e6b875; }
-.hero h1 { font-family: var(--font-display); font-size: clamp(2.2rem, 3.5vw, 3.4rem); font-weight: 500; line-height: 1.6; letter-spacing: .04em; margin: 20px 0 16px; }
-.hero h1 em { color: #f0d3a7; font-style: normal; }
-.hero-subtitle { font-size: .88rem; color: #e1e8df; letter-spacing: .06em; margin-bottom: 28px; }
-.btn-hero { background: #f5f4e9; color: #284438; min-height: 46px; padding: 12px 22px; gap: 24px; }
-.btn-hero:hover { background: #fff; transform: translateY(-2px); }
-.hero-stamp { position: absolute; right: 58px; top: 58px; width: 112px; height: 112px; border: 1px solid rgb(255 255 255 / 50%); border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 9px; transform: rotate(12deg); color: #f5f0da; }
-.hero-stamp .icon { width: 31px; height: 31px; }
-.hero-stamp span { font-size: .49rem; letter-spacing: .15em; line-height: 1.7; text-align: center; }
-.hero-bottom { position: absolute; bottom: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; padding: 20px 32px; border-top: 1px solid rgb(255 255 255 / 20%); color: #e2e6dc; font-size: .7rem; letter-spacing: .05em; }
-.hero-bottom > span:first-child { display: flex; align-items: center; gap: 8px; }
-.hero-bottom .icon { width: 14px; height: 14px; }
-.hero-index { font-size: .58rem; letter-spacing: .16em; }
-.journal-summary { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 25px 4px; border-bottom: 1px solid var(--border); color: var(--text-secondary); font-size: .76rem; }
-.summary-note, .summary-numbers { display: flex; align-items: center; gap: 12px; }
-.summary-note .icon { color: var(--orange); width: 16px; height: 16px; }
-.summary-numbers { gap: 26px; }
-.summary-numbers strong { color: var(--text-primary); margin-right: 5px; font-size: 1rem; font-weight: 500; }
-.trips-section { padding-top: 49px; }
-.section-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 28px; }
-.section-heading h2 { display: flex; align-items: center; gap: 13px; font-family: var(--font-display); font-size: 1.8rem; font-weight: 600; margin: 8px 0; }
-.section-count { display: inline-grid; place-items: center; font-family: var(--font-sans); font-size: .72rem; background: #e9eee3; color: var(--accent); min-width: 28px; height: 25px; border-radius: 5px; }
-.section-heading p { font-size: .8rem; color: var(--text-secondary); }
-.collection-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 26px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
-.year-tabs { display: flex; gap: 6px; overflow: auto; max-width: 50%; padding: 5px; margin: -5px; }
-.year-tabs button { padding: 9px 15px; border-radius: 6px; font-size: .77rem; white-space: nowrap; color: var(--text-secondary); min-height: 40px; }
+.hero { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); align-items: center; gap: 56px; padding: 28px 0 48px; }
+.hero-content { min-width: 0; padding: 12px 0; }
+.hero-content > .eyebrow { display: flex; align-items: center; gap: 12px; font-weight: 500; }
+.kicker-line { width: 28px; height: 1px; background: var(--orange); }
+.hero h1 { font-family: var(--font-display); font-size: clamp(2.25rem, 3.5vw, 3.2rem); font-weight: 500; line-height: 1.65; letter-spacing: -.035em; margin: 24px 0 20px; text-wrap: balance; }
+.hero h1 em { font-style: normal; color: var(--orange); }
+.hero-subtitle { color: var(--text-secondary); font-size: 1rem; line-height: 1.9; max-width: 32em; text-wrap: pretty; }
+.hero-cta { margin-top: 28px; min-height: 50px; gap: 26px; padding-inline: 24px; }
+.hero-footnote { display: flex; gap: 9px; align-items: center; margin-top: 32px; font-size: .8125rem; color: var(--text-secondary); }
+.hero-footnote .icon { width: 17px; height: 17px; color: var(--orange); }
+.hero-visual { position: relative; min-width: 0; align-self: center; padding-bottom: 55px; }
+.hero-visual > .travel-image { height: auto; border-radius: 120px 12px 12px 12px; }
+.visual-label { position: absolute; top: 26px; right: 22px; font-size: .75rem; letter-spacing: .1em; color: white; padding: 6px 10px; border-radius: 4px; background: rgb(20 45 35 / 75%); }
+.featured-caption { position: absolute; bottom: 14px; left: -24px; right: 24px; display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 24px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-md); }
+.featured-caption > span:first-child { min-width: 0; }
+.featured-label { display: block; color: var(--orange); font-size: .75rem; margin-bottom: 8px; }
+.featured-caption strong { display: block; font-family: var(--font-display); font-weight: 500; font-size: 1.35rem; overflow-wrap: anywhere; line-height: 1.6; }
+.featured-location { display: flex; gap: 6px; align-items: center; color: var(--text-secondary); margin-top: 9px; font-size: .8125rem; }
+.featured-location .icon { width: 14px; height: 14px; }
+.featured-arrow { width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 50%; flex-shrink: 0; transition: background .2s, color .2s; }
+.featured-caption:hover .featured-arrow { background: var(--accent); color: #fff; }
+.visual-note { position: absolute; left: 20px; bottom: 16px; right: 0; display: flex; gap: 10px; align-items: center; font-size: .8125rem; color: var(--text-secondary); }
+.visual-note .icon { color: var(--orange); }
+.journal-summary { display: flex; align-items: center; justify-content: space-between; gap: 28px; padding: 30px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.summary-note .eyebrow { font-size: .75rem; letter-spacing: .13em; }
+.summary-note p { margin-top: 10px; font-size: .875rem; color: var(--text-secondary); }
+.summary-numbers { display: flex; gap: 42px; }
+.summary-numbers > div { display: flex; flex-direction: column-reverse; gap: 2px; min-width: 64px; }
+.summary-numbers dt { font-size: .8125rem; color: var(--text-secondary); }
+.summary-numbers dd { font-size: 2rem; font-weight: 500; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.summary-loading { width: 240px; height: 65px; }
+.trips-section { padding-top: 60px; }
+.section-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
+.section-heading h2 { font-family: var(--font-display); font-weight: 500; font-size: 2rem; margin: 9px 0 10px; }
+.section-heading p { font-size: .9375rem; color: var(--text-secondary); }
+.collection-toolbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding-bottom: 24px; border-bottom: 1px solid var(--border); }
+.year-tabs { display: flex; flex-wrap: wrap; gap: 8px; max-width: 48%; }
+.year-tabs button { display: flex; gap: 10px; align-items: center; min-height: 44px; padding: 10px 16px; font-size: .875rem; color: var(--text-secondary); border: 1px solid transparent; border-radius: 7px; }
 .year-tabs button:hover { background: var(--border-light); }
-.year-tabs button.selected { background: var(--accent); color: #fff; }
-.collection-controls { display: flex; gap: 12px; align-items: center; }
-.search-field { display: flex; align-items: center; gap: 9px; padding: 0 12px; border: 1px solid var(--border); border-radius: 7px; background: #fff; }
-.search-field:focus-within { border-color: var(--accent); }
-.search-field .icon { width: 16px; height: 16px; color: var(--text-muted); }
-.search-field input { width: 165px; min-width: 0; border: none; outline: none; background: transparent; padding: 11px 0; font-size: .75rem; }
-.collection-controls select { border: 1px solid var(--border); background: transparent; border-radius: 7px; padding: 10px 24px 10px 11px; font-size: .75rem; max-width: 165px; }
-.trips-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px; }
-.trip-card { background: #fff; border: 1px solid #e5e5db; border-radius: 12px; overflow: hidden; box-shadow: var(--shadow-sm); transition: transform .25s, box-shadow .25s; min-width: 0; }
-.trip-card:hover { transform: translateY(-5px); box-shadow: var(--shadow-md); }
+.year-tabs button.selected { background: var(--accent-light); border-color: var(--accent); color: var(--accent); }
+.year-tabs button > span { font-size: .75rem; background: var(--bg-card); border-radius: 4px; padding: 0 6px; }
+.collection-controls { display: flex; gap: 12px; }
+.collection-controls label { display: block; font-size: .75rem; color: var(--text-secondary); margin-bottom: 6px; }
+.search-field { display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--control-border); border-radius: 7px; background: var(--bg-card); }
+.search-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-light); }
+.search-field .icon { width: 17px; height: 17px; color: var(--text-secondary); }
+.search-field input { width: 176px; min-width: 0; border: none; outline: none; background: transparent; padding: 11px 0; font-size: .875rem; }
+.collection-controls select { min-height: 46px; max-width: 190px; border: 1px solid var(--control-border); border-radius: 7px; background: var(--bg-card); padding: 9px 10px; font-size: .875rem; }
+.collection-status { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 64px; font-size: .8125rem; color: var(--text-secondary); }
+.reset-filters { min-height: 44px; display: flex; align-items: center; gap: 5px; color: var(--accent); padding-inline: 8px; text-decoration: underline; text-underline-offset: 4px; }
+.reset-filters .icon { width: 14px; height: 14px; }
+.trips-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.trip-card { min-width: 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--bg-card); transition: box-shadow .22s, border-color .22s; }
+.trip-card:hover { border-color: #a6b39e; box-shadow: var(--shadow-md); }
 .card-link { display: block; }
 .card-link:focus-visible { outline-offset: -4px; }
-.card-cover { position: relative; aspect-ratio: 1.55; overflow: hidden; background: #e1e8dc; }
-.card-cover img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s; }
-.trip-card:hover .card-cover img { transform: scale(1.045); }
-.card-cover-placeholder { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: linear-gradient(145deg, #e8e9db, #d1dfd0); color: #658069; }
-.card-cover-placeholder .icon { width: 40px; height: 40px; }
-.card-cover-placeholder span { font-size: .63rem; letter-spacing: .16em; }
-.card-date { position: absolute; left: 14px; top: 14px; padding: 5px 9px; display: flex; gap: 6px; align-items: center; background: rgb(255 255 251 / 92%); border-radius: 5px; font-size: .65rem; }
-.card-date .icon { width: 12px; height: 12px; }
-.card-open { position: absolute; right: 14px; bottom: 14px; width: 34px; height: 34px; border-radius: 50%; background: #fff; display: grid; place-items: center; opacity: 0; transform: translateX(-6px); transition: opacity .2s, transform .2s; }
-.trip-card:hover .card-open, .trip-card:focus-within .card-open { opacity: 1; transform: none; }
-.card-body { padding: 23px 23px 18px; }
-.card-number { font-size: .57rem; letter-spacing: .17em; color: var(--orange); margin-bottom: 8px; }
-.card-title { font-family: var(--font-display); font-size: 1.2rem; font-weight: 600; line-height: 1.6; margin-bottom: 7px; overflow-wrap: anywhere; }
-.card-location { display: flex; align-items: center; gap: 5px; color: var(--text-secondary); font-size: .72rem; }
-.card-location .icon { width: 13px; height: 13px; }
-.card-desc { color: var(--text-secondary); font-size: .78rem; line-height: 1.8; margin-top: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.8em; overflow-wrap: anywhere; }
-.card-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 23px; padding: 12px 0 16px; border-top: 1px solid var(--border-light); min-height: 58px; }
-.photo-count, .card-view { display: flex; align-items: center; gap: 7px; font-size: .7rem; color: var(--text-secondary); }
-.photo-count .icon, .card-view .icon { width: 14px; height: 14px; }
-.card-view { color: var(--accent); }
-.card-actions { display: flex; gap: 3px; }
-.card-actions .icon-btn { width: 34px; height: 34px; border-radius: 7px; }
-.card-actions .icon { width: 15px; height: 15px; }
+.card-cover { position: relative; overflow: hidden; }
+.card-date { position: absolute; top: 16px; left: 16px; display: flex; align-items: center; gap: 6px; border-radius: 5px; background: #fffdf5; font-size: .75rem; padding: 5px 9px; }
+.card-date .icon { width: 14px; height: 14px; }
+.card-body { padding: 26px 24px 20px; }
+.card-number { font-size: .75rem; letter-spacing: .08em; color: var(--orange); }
+.card-title { margin: 10px 0 9px; font-size: 1.4rem; font-family: var(--font-display); font-weight: 500; line-height: 1.6; overflow-wrap: anywhere; }
+.card-location { display: flex; align-items: center; gap: 6px; color: var(--text-secondary); font-size: .8125rem; }
+.card-location .icon { width: 15px; height: 15px; }
+.card-desc { font-size: .9375rem; color: var(--text-secondary); line-height: 1.85; margin: 18px 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.card-discover { display: flex; align-items: center; gap: 12px; font-size: .875rem; font-weight: 500; }
+.card-discover .icon { width: 16px; height: 16px; transition: transform .2s; }
+.card-link:hover .card-discover .icon { transform: translateX(5px); }
+.card-footer { display: flex; align-items: center; justify-content: space-between; min-height: 66px; gap: 12px; margin: 0 24px; padding: 10px 0; border-top: 1px solid var(--border-light); }
+.photo-count { display: flex; gap: 8px; align-items: center; font-size: .8125rem; color: var(--text-secondary); }
+.photo-count .icon, .footer-compass { width: 17px; height: 17px; }
+.footer-compass { color: var(--text-secondary); }
+.card-actions { display: flex; gap: 8px; }
+.card-actions .icon-btn { border-radius: 8px; }
+.card-actions .icon { width: 17px; height: 17px; }
 .btn-icon-danger:hover { background: #fff0ec; color: var(--danger); }
+.single-journey { grid-template-columns: 1fr; }
+.single-journey .trip-card { display: grid; grid-template-columns: 1.15fr 1fr; }
+.single-journey .card-link { display: contents; }
+.single-journey .card-cover { grid-column: 1; grid-row: 1 / 3; }
+.single-journey .card-cover > .travel-image { height: 100%; min-height: 320px; }
+.single-journey .card-body { grid-column: 2; padding: 34px 32px 22px; }
+.single-journey .card-footer { grid-column: 2; margin: 0 32px; }
+.single-journey .card-title { font-size: 1.8rem; }
+.single-journey .card-desc { -webkit-line-clamp: 5; }
+.single-journey .trip-card:focus-within { outline: 3px solid var(--accent); outline-offset: 4px; }
 .skeleton-card { pointer-events: none; }
-.card-cover-skeleton { aspect-ratio: 1.55; border-radius: 0; }
-.collection-end { display: flex; align-items: center; justify-content: center; gap: 13px; color: var(--text-muted); margin-top: 50px; font-size: .7rem; letter-spacing: .04em; }
-.collection-end > span { width: 45px; height: 1px; background: var(--border); }
-.collection-end .icon { width: 15px; height: 15px; color: var(--orange); }
-@media (max-width: 1000px) { .trips-grid { gap: 20px; grid-template-columns: repeat(2, minmax(0, 1fr)); } .hero-content { padding-left: 38px; } .hero-stamp { right: 35px; width: 92px; height: 92px; } .summary-numbers { gap: 16px; } }
-@media (max-width: 760px) { .hero { min-height: 420px; } .hero-content { padding: 40px 28px 95px; } .hero h1 { font-size: 2.3rem; } .hero-stamp { display: none; } .hero-bottom { padding: 18px 24px; } .hero-index { display: none; } .journal-summary { flex-direction: column; align-items: flex-start; gap: 14px; padding: 20px 4px; } .summary-numbers { gap: 24px; } .trips-section { padding-top: 32px; } .collection-toolbar { flex-direction: column; align-items: stretch; } .year-tabs { max-width: 100%; } .collection-controls { width: 100%; } .search-field { flex: 1; min-width: 0; } .search-field input { width: 100%; } .section-heading h2 { font-size: 1.55rem; } }
-@media (max-width: 520px) { .trips-grid { grid-template-columns: 1fr; } .hero { min-height: 412px; border-radius: 12px; } .hero h1 { font-size: 1.95rem; } .hero-subtitle { font-size: .79rem; line-height: 1.9; } .hero-content { padding: 35px 23px 90px; } .hero-kicker { font-size: .54rem; } .section-heading { align-items: flex-start; flex-wrap: wrap; } .card-cover { aspect-ratio: 1.6; } .collection-end { gap: 8px; font-size: .62rem; } .collection-end > span { width: 20px; } .collection-controls select { max-width: 125px; padding-right: 5px; } }
+.card-cover-skeleton { aspect-ratio: 3 / 2; border-radius: 0; }
+.collection-end { display: flex; align-items: center; justify-content: center; gap: 12px; color: var(--text-secondary); margin-top: 48px; font-size: .8125rem; text-align: center; }
+.collection-end > span { width: 44px; height: 1px; background: var(--border); flex-shrink: 0; }
+.collection-end .icon { width: 16px; height: 16px; color: var(--orange); }
+@media (max-width: 1100px) { .hero { gap: 32px; } .hero h1 { font-size: 2.5rem; } .trips-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .single-journey { grid-template-columns: 1fr; } .summary-numbers { gap: 24px; } .collection-toolbar { align-items: stretch; flex-direction: column; } .year-tabs { max-width: 100%; } }
+@media (max-width: 900px) { .hero { grid-template-columns: 1fr; gap: 30px; padding: 10px 0 32px; } .hero-content { padding: 0; } .hero h1 { font-size: clamp(2rem, 6.5vw, 2.8rem); margin-top: 20px; } .hero-footnote { margin-top: 22px; } .hero-visual { min-height: 0; padding-bottom: 55px; } .hero-visual > .travel-image { max-height: 430px; border-top-left-radius: 72px; } .featured-caption { left: 16px; right: 16px; bottom: 0; padding: 20px; } .journal-summary { flex-direction: column; align-items: stretch; gap: 24px; } .summary-numbers { justify-content: space-between; gap: 16px; } .summary-numbers > div { flex: 1; border-left: 1px solid var(--border); padding-left: 18px; } .summary-numbers > div:first-child { border: 0; padding-left: 0; } .summary-numbers dd { font-size: 1.75rem; } .trips-section { padding-top: 38px; } .section-heading { align-items: flex-start; flex-wrap: wrap; } .section-heading h2 { font-size: 1.7rem; } .single-journey .trip-card { display: block; } .single-journey .card-link { display: block; } .single-journey .card-cover > .travel-image { min-height: 0; height: auto; } .single-journey .card-body { padding: 24px; } .single-journey .card-footer { margin: 0 24px; } }
+@media (max-width: 600px) { .trips-grid { grid-template-columns: 1fr; } .collection-controls { flex-wrap: wrap; } .search-control { flex: 1 1 100%; } .sort-control { flex: 1; } .search-field input { width: 100%; font-size: 1rem; } .collection-controls select { width: 100%; max-width: none; font-size: 1rem; } .collection-end > span { width: 16px; } .collection-end { font-size: .75rem; gap: 8px; } .hero-subtitle { font-size: .9375rem; } .hero .eyebrow { font-size: .75rem; letter-spacing: .07em; } .featured-caption strong { font-size: 1.15rem; } }
 </style>

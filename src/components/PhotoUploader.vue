@@ -52,16 +52,16 @@ defineExpose({ reset })
 .drop-placeholder { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; padding: 28px 15px; border-radius: 12px; }
 .drop-placeholder:hover { background: var(--accent-light); }
 .drop-icon { width: 46px; height: 46px; display: grid; place-items: center; background: #e6eddf; color: var(--accent); border-radius: 12px; margin-bottom: 6px; }
-.drop-placeholder strong { font-size: .86rem; font-weight: 600; }
-.drop-hint { font-size: .76rem; color: var(--text-secondary); }
-.drop-placeholder small { font-size: .65rem; color: var(--text-muted); }
+.drop-placeholder strong { font-size: 0.86rem; font-weight: 600; }
+.drop-hint { font-size: 0.76rem; color: var(--text-secondary); }
+.drop-placeholder small { font-size: 0.75rem; color: var(--text-muted); }
 .preview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 12px; padding: 16px; }
 .preview-item { position: relative; aspect-ratio: 1; }
 .preview-item img { width: 100%; height: 100%; object-fit: cover; border-radius: 7px; }
-.preview-remove { position: absolute; right: -5px; top: -5px; display: grid; place-items: center; width: 29px; height: 29px; background: var(--accent); color: white; border-radius: 50%; border: 2px solid #fff; }
+.preview-remove { position: absolute; right: 2px; top: 2px; display: grid; place-items: center; width: 44px; height: 44px; background: var(--accent); color: white; border-radius: 50%; border: 2px solid #fff; }
 .preview-remove .icon { width: 14px; height: 14px; }
 .preview-add { min-height: 88px; display: grid; place-items: center; border: 1px dashed var(--border); border-radius: 7px; color: var(--accent); }
 .preview-add:hover { background: var(--accent-light); }
-.upload-error { margin-top: 10px; color: var(--danger); font-size: .75rem; }
-.selection-count { text-align: right; font-size: .72rem; color: var(--text-secondary); margin-top: 6px; }
+.upload-error { margin-top: 10px; color: var(--danger); font-size: 0.75rem; }
+.selection-count { text-align: right; font-size: 0.75rem; color: var(--text-secondary); margin-top: 6px; }
 </style>

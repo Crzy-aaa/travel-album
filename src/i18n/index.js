@@ -305,6 +305,43 @@ Object.assign(messages.en, {
   "login.rateLimit": "Too many attempts. Please try again later."
 })
 
+Object.assign(messages.zh, {
+  "home.editorialNote": "用照片记下沿途的风景，也记下那些让人想念的平凡日子。翻开一页，和过去的自己再出发。",
+  "home.heroImageAlt": "从飞机窗口望见的云海与日落",
+  "home.latestJourney": "最近一次出发",
+  "home.searchLabel": "寻找一段回忆",
+  "home.results": "共 {total} 段旅程，当前显示 {n} 段",
+  "home.resetFilters": "清除筛选",
+  "home.journeyLabel": "旅行手记",
+  "nav.openMenu": "打开导航菜单",
+  "nav.closeMenu": "关闭导航菜单",
+  "nav.announcement": "旅途来信",
+  "login.showPassword": "显示密码",
+  "login.hidePassword": "隐藏密码",
+  "trip.layoutLabel": "照片排列方式",
+  "lightbox.loading": "正在加载照片…",
+  "lightbox.retry": "重新加载照片",
+  "home.headline1": "走过的每一程，",
+  "home.headline2": "都有值得珍藏的光。"
+})
+Object.assign(messages.en, {
+  "home.editorialNote": "A place for the views along the way and the everyday moments that stay with us. Turn a page, and take the journey again.",
+  "home.heroImageAlt": "Clouds and sunset through an airplane window",
+  "home.latestJourney": "The latest chapter",
+  "home.searchLabel": "Find a memory",
+  "home.results": "Showing {n} of {total} journeys",
+  "home.resetFilters": "Clear filters",
+  "home.journeyLabel": "Travel notes",
+  "nav.openMenu": "Open navigation menu",
+  "nav.closeMenu": "Close navigation menu",
+  "nav.announcement": "From the road",
+  "login.showPassword": "Show password",
+  "login.hidePassword": "Hide password",
+  "trip.layoutLabel": "Photo arrangement",
+  "lightbox.loading": "Loading photo…",
+  "lightbox.retry": "Reload photo"
+})
+
 const state = reactive({
   locale: localStorage.getItem('locale') === 'en' ? 'en' : 'zh'
 })

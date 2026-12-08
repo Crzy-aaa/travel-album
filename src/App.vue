@@ -28,11 +28,11 @@ const { t } = useI18n()
 </script>
 <style scoped>
 .app { min-height: 100vh; display: flex; flex-direction: column; }
-.main-content { width: min(1240px, 100%); margin: 0 auto; padding: 32px 40px 80px; flex: 1; }
-.site-footer { width: min(1160px, calc(100% - 80px)); margin: 0 auto; padding: 28px 0 32px; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 30px; color: var(--text-secondary); font-size: .75rem; }
+.main-content { width: min(1280px, 100%); margin: 0 auto; padding: 32px 40px 80px; flex: 1; }
+.site-footer { width: min(1200px, calc(100% - 80px)); margin: 0 auto; padding: 28px 0 32px; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 30px; color: var(--text-secondary); font-size: 0.8125rem; }
 .footer-brand { display: flex; align-items: center; gap: 9px; color: var(--text-primary); font-weight: 600; }
 .footer-brand .icon { width: 17px; height: 17px; }
-.footer-sign { margin-left: auto; letter-spacing: .12em; font-size: .6rem; }
+.footer-sign { margin-left: auto; letter-spacing: .12em; font-size: 0.75rem; }
 .skip-link { position: fixed; top: -80px; left: 20px; z-index: 3000; background: var(--accent); color: #fff; padding: 12px; border-radius: 8px; }
 .skip-link:focus { top: 10px; }
 @media (max-width: 760px) { .main-content { padding: 20px 20px 48px; } .site-footer { width: calc(100% - 40px); flex-wrap: wrap; gap: 12px 24px; } .footer-sign { width: 100%; margin: 0; } }

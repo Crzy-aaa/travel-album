@@ -26,7 +26,7 @@ const { onBackdrop } = useDialog(dialog, () => props.show, requestClose)
 .modal-container[open] { animation: arrive .18s ease-out; }
 .modal-container::backdrop { background: var(--bg-overlay); backdrop-filter: blur(5px); }
 .modal-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 25px 28px 20px; border-bottom: 1px solid var(--border-light); }
-.modal-header .eyebrow { font-size: .55rem; margin-bottom: 6px; }
+.modal-header .eyebrow { font-size: 0.75rem; margin-bottom: 6px; }
 .modal-header h2 { font-family: var(--font-display); font-size: 1.2rem; font-weight: 600; }
 .modal-close { flex-shrink: 0; color: var(--text-secondary); }
 .modal-body { padding: 26px 28px; }
