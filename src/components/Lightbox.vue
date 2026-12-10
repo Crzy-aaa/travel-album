@@ -21,6 +21,7 @@
         @pointerup="endPointer"
         @pointercancel="endPointer"
         @lostpointercapture="endPointer"
+        @wheel="onWheel"
       >
         <p v-if="loading" class="lb-loading" role="status">{{ t('lightbox.loading') }}</p>
         <img
@@ -136,6 +137,26 @@ function stepZoom(delta) {
   if (nextScale === scale) return
   const ratio = nextScale / scale
   setView(nextScale, x * ratio, y * ratio)
+}
+
+function onWheel(event) {
+  if (!ready.value) return
+  const deltaMode = event.deltaMode
+  const unit = deltaMode === 1 ? 16 : deltaMode === 2 ? viewport.value.clientHeight : 1
+  const delta = event.deltaY * unit
+  if (!delta) return
+
+  event.preventDefault()
+  const { scale, x, y } = view.value
+  const nextScale = clamp(scale * Math.exp(-clamp(delta, -100, 100) * Math.log(1.25) / 100), 1, maxScale)
+  if (nextScale === scale) return
+
+  const rect = viewport.value.getBoundingClientRect()
+  const anchorX = event.clientX - rect.left - rect.width / 2
+  const anchorY = event.clientY - rect.top - rect.height / 2
+  const ratio = nextScale / scale
+  setView(nextScale, anchorX + (x - anchorX) * ratio, anchorY + (y - anchorY) * ratio)
+  swipeStart = null
 }
 
 const panKeys = {
