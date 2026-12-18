@@ -101,6 +101,7 @@
       @close="lightbox.show = false"
       @prev="navLightbox(-1)"
       @next="navLightbox(1)"
+      @settled="albumPreload.settle"
     />
   </div>
 </template>
@@ -111,6 +112,7 @@ import { useRoute } from 'vue-router'
 import { fetchTrip, uploadPhotos, updatePhoto, deletePhoto } from '../api'
 import { useI18n } from '../i18n'
 import { errorMessage } from '../feedback'
+import { useAlbumPreload } from '../composables/useAlbumPreload'
 import { loggedIn } from '../stores/auth'
 import { toastSuccess, toastError } from '../stores/toast'
 import { showConfirm } from '../stores/confirm'
@@ -141,11 +143,14 @@ const editCaptionPhoto = ref(null)
 const editCaptionText = ref('')
 
 const lightbox = reactive({ show: false, index: 0, src: '', caption: '' })
+const albumPreload = useAlbumPreload(() => trip.value?.photos || [])
 
 async function loadTrip() {
   loading.value = true
   loadError.value = false
   lightbox.show = false
+  lightbox.src = ''
+  albumPreload.reset()
   try {
     trip.value = await fetchTrip(route.params.id)
   } catch (error) {
@@ -242,6 +247,7 @@ async function handleSaveCaption() {
 }
 
 function openLightbox(index) {
+  albumPreload.prioritize(index)
   lightbox.index = index
   lightbox.src = trip.value.photos[index].src
   lightbox.caption = trip.value.photos[index].caption
@@ -252,6 +258,7 @@ function navLightbox(dir) {
   const photos = trip.value?.photos
   if (!photos?.length) return
   let next = (lightbox.index + dir + photos.length) % photos.length
+  albumPreload.prioritize(next)
   lightbox.index = next
   lightbox.src = photos[next].src
   lightbox.caption = photos[next].caption

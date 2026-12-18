@@ -30,6 +30,7 @@
           :key="`${src}-${attempt}`"
           ref="image"
           :src="src || undefined"
+          fetchpriority="high"
           :alt="caption || t('trip.photoAlt', { n: current + 1 })"
           :style="{ transform: `translate3d(${view.x}px, ${view.y}px, 0) scale(${view.scale})` }"
           draggable="false"
@@ -62,7 +63,7 @@ import { useI18n } from '../i18n'
 import Icon from './Icon.vue'
 
 const props = defineProps({ show: Boolean, src: String, caption: { type: String, default: '' }, current: { type: Number, default: 0 }, total: { type: Number, default: 0 } })
-const emit = defineEmits(['close', 'prev', 'next'])
+const emit = defineEmits(['close', 'prev', 'next', 'settled'])
 const { t } = useI18n()
 
 const maxScale = 4
@@ -88,6 +89,9 @@ watch(() => props.src, () => {
   failed.value = false
 })
 watch([() => props.show, () => props.src, () => props.current], resetView)
+watch([() => props.show, () => props.src, () => props.current, loading, failed], () => {
+  if (props.src && !loading.value) emit('settled', { src: props.src })
+}, { flush: 'post' })
 
 onMounted(() => {
   resizeObserver = new ResizeObserver(() => {
