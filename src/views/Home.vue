@@ -1,37 +1,31 @@
 <template>
   <div class="home">
     <section class="hero" :aria-label="t('home.title')">
+      <TravelImage class="hero-image" :src="heroImage" :alt="featuredTrip?.title || t('home.heroImageAlt')" ratio="auto" sizes="100vw" eager />
       <div class="hero-content">
-        <span class="eyebrow"><span class="kicker-line"></span>{{ t('home.kicker') }}</span>
+        <span class="eyebrow">{{ t('home.title') }}</span>
         <h1>{{ t('home.headline1') }}<br /><em>{{ t('home.headline2') }}</em></h1>
         <p class="hero-subtitle">{{ t('home.editorialNote') }}</p>
         <a href="#journeys" class="btn btn-primary hero-cta">{{ t('home.explore') }}<Icon name="arrow" /></a>
-        <div class="hero-footnote"><Icon name="compass" /><span>{{ t('home.heroNote') }}</span></div>
       </div>
-      <div class="hero-visual">
-        <TravelImage :src="heroImage" :alt="featuredTrip?.title || t('home.heroImageAlt')" ratio="5 / 4" sizes="(max-width: 760px) 100vw, 55vw" eager />
-        <span class="visual-label" aria-hidden="true">POSTCARDS FROM THE ROAD</span>
-        <router-link v-if="featuredTrip && !loading && !loadError" :to="`/trip/${featuredTrip.id}`" class="featured-caption">
-          <span><span class="featured-label">{{ t('home.latestJourney') }}<span v-if="featuredTrip.date"> · {{ featuredTrip.date }}</span></span><strong>{{ featuredTrip.title }}</strong><span class="featured-location" v-if="featuredTrip.location"><Icon name="pin" />{{ featuredTrip.location }}</span></span>
-          <span class="featured-arrow"><Icon name="arrow" /></span>
-        </router-link>
-        <div v-else class="visual-note"><Icon name="plane" />{{ t('home.summaryNote') }}</div>
-      </div>
+      <router-link v-if="featuredTrip && !loading && !loadError" :to="`/trip/${featuredTrip.id}`" class="featured-caption">
+        <span><span class="featured-label">{{ t('home.latestJourney') }}<span v-if="featuredTrip.date"> · {{ featuredTrip.date }}</span></span><strong>{{ featuredTrip.title }}</strong><span class="featured-location" v-if="featuredTrip.location"><Icon name="pin" />{{ featuredTrip.location }}</span></span>
+        <span class="featured-arrow"><Icon name="arrow" /></span>
+      </router-link>
     </section>
 
     <div class="journal-summary">
-      <div class="summary-note"><span class="eyebrow">A LITTLE COLLECTION OF LIFE</span><p>{{ t('home.summaryNote') }}</p></div>
       <dl class="summary-numbers" v-if="!loading && !loadError">
-        <div><dt>{{ t('home.tripUnit') }}</dt><dd>{{ String(trips.length).padStart(2, '0') }}</dd></div>
-        <div><dt>{{ t('home.photoUnit') }}</dt><dd>{{ String(totalPhotos).padStart(2, '0') }}</dd></div>
-        <div><dt>{{ t('home.locationUnit') }}</dt><dd>{{ String(locationCount).padStart(2, '0') }}</dd></div>
+        <div><dt><Icon name="compass" />{{ t('home.tripUnit') }}</dt><dd>{{ trips.length }}</dd></div>
+        <div><dt><Icon name="photo" />{{ t('home.photoUnit') }}</dt><dd>{{ totalPhotos }}</dd></div>
+        <div><dt><Icon name="pin" />{{ t('home.locationUnit') }}</dt><dd>{{ locationCount }}</dd></div>
       </dl>
       <div v-else-if="loading" class="summary-loading skeleton" aria-hidden="true"></div>
     </div>
 
     <section id="journeys" class="trips-section" :aria-busy="loading">
       <div class="section-heading">
-        <div><span class="eyebrow">01 / THE JOURNAL</span><h2>{{ t('home.collection') }}</h2><p>{{ t('home.collectionNote') }}</p></div>
+        <h2>{{ t('home.collection') }}</h2>
         <button v-if="loggedIn" class="btn btn-primary" @click="showCreate = true"><Icon name="plus" />{{ t('home.createTrip') }}</button>
       </div>
       <div class="collection-toolbar">
@@ -69,10 +63,9 @@
               <span v-if="trip.date" class="card-date"><Icon name="calendar" />{{ trip.date }}</span>
             </div>
             <div class="card-body">
-              <span class="card-number">{{ t('home.journeyLabel') }} / {{ trip.date?.slice(0, 4) || '—' }}</span>
               <h3 class="card-title">{{ trip.title }}</h3>
-              <span class="card-location"><Icon name="pin" />{{ trip.location || t('home.locationUnknown') }}</span>
-              <p class="card-desc">{{ trip.description || t('home.descriptionEmpty') }}</p>
+              <span v-if="trip.location" class="card-location"><Icon name="pin" />{{ trip.location }}</span>
+              <p v-if="trip.description" class="card-desc">{{ trip.description }}</p>
               <span class="card-discover">{{ t('home.view') }}<Icon name="arrow" /></span>
             </div>
           </router-link>
@@ -82,11 +75,9 @@
               <button class="icon-btn" @click="openEdit(trip)" :title="t('home.edit')" :aria-label="t('home.edit')"><Icon name="edit" /></button>
               <button class="icon-btn btn-icon-danger" @click="confirmDelete(trip)" :disabled="deletingTripId === trip.id" :title="t('home.delete')" :aria-label="t('home.delete')"><Icon name="trash" /></button>
             </div>
-            <Icon v-else name="compass" class="footer-compass" />
           </div>
         </article>
       </div>
-      <p v-if="!loading && !loadError && filteredTrips.length" class="collection-end"><span></span><Icon name="plane" />{{ t('home.moreToCome') }}<span></span></p>
     </section>
 
     <!-- Create Trip Modal -->
@@ -187,7 +178,7 @@ const searchInput = ref(null)
 const hasFilters = computed(() => Boolean(search.value.trim() || selectedYear.value))
 const featuredTrip = computed(() => [...trips.value].sort((a, b) =>
   (b.date || b.createdAt || '').localeCompare(a.date || a.createdAt || ''))[0])
-const heroImage = computed(() => featuredTrip.value?.cover || 'https://res.cloudinary.com/dftnxiudm/image/upload/v1782477980/hero-bg_jiqzas.jpg')
+const heroImage = computed(() => featuredTrip.value?.cover || '/hero-bg.jpg')
 async function resetFilters() {
   search.value = ''
   selectedYear.value = ''
@@ -335,98 +326,184 @@ watch(() => route.query.create, (val) => {
 </script>
 
 <style scoped>
-.hero { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); align-items: center; gap: 56px; padding: 28px 0 48px; }
-.hero-content { min-width: 0; padding: 12px 0; }
-.hero-content > .eyebrow { display: flex; align-items: center; gap: 12px; font-weight: 500; }
-.kicker-line { width: 28px; height: 1px; background: var(--orange); }
-.hero h1 { font-family: var(--font-display); font-size: clamp(2.25rem, 3.5vw, 3.2rem); font-weight: 500; line-height: 1.65; letter-spacing: -.035em; margin: 24px 0 20px; text-wrap: balance; }
-.hero h1 em { font-style: normal; color: var(--orange); }
-.hero-subtitle { color: var(--text-secondary); font-size: 1rem; line-height: 1.9; max-width: 32em; text-wrap: pretty; }
-.hero-cta { margin-top: 28px; min-height: 50px; gap: 26px; padding-inline: 24px; }
-.hero-footnote { display: flex; gap: 9px; align-items: center; margin-top: 32px; font-size: .8125rem; color: var(--text-secondary); }
-.hero-footnote .icon { width: 17px; height: 17px; color: var(--orange); }
-.hero-visual { position: relative; min-width: 0; align-self: center; padding-bottom: 55px; }
-.hero-visual > .travel-image { height: auto; border-radius: 120px 12px 12px 12px; }
-.visual-label { position: absolute; top: 26px; right: 22px; font-size: .75rem; letter-spacing: .1em; color: white; padding: 6px 10px; border-radius: 4px; background: rgb(20 45 35 / 75%); }
-.featured-caption { position: absolute; bottom: 14px; left: -24px; right: 24px; display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 24px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-md); }
+.hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 40px;
+  min-height: 520px;
+  padding: clamp(28px, 4vw, 56px);
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--hero-bg);
+  color: var(--on-dark);
+}
+.hero-image { position: absolute; inset: 0; z-index: -2; height: 100%; }
+.hero-image :deep(img) { height: 100%; }
+.hero-image :deep(.image-fallback) { background: var(--hero-bg); }
+.hero-image :deep(.image-fallback > *) { visibility: hidden; }
+.hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, rgb(13 34 29 / 94%), rgb(13 34 29 / 64%) 65%, rgb(13 34 29 / 62%));
+}
+.hero-content { min-width: 0; }
+.hero-content > .eyebrow { color: var(--on-dark-muted); font-size: .875rem; letter-spacing: .12em; }
+.hero h1 {
+  margin: 22px 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.2rem, 3.8vw, 3.5rem);
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+.hero h1 em { color: #f2d3a3; font-style: normal; }
+.hero-subtitle { max-width: 30em; font-size: 1rem; color: var(--on-dark-muted); line-height: 1.9; text-wrap: pretty; }
+.hero-cta { margin-top: 28px; min-height: 48px; gap: 24px; padding-inline: 22px; background: var(--on-dark); color: var(--hero-bg); }
+.hero-cta:hover:not(:disabled) { background: #f2d3a3; color: var(--hero-bg); }
+.hero :focus-visible { outline-color: #f2d3a3; }
+.featured-caption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+  padding: 24px 0 4px;
+  border-top: 1px solid rgb(255 255 255 / 40%);
+  align-self: end;
+}
 .featured-caption > span:first-child { min-width: 0; }
-.featured-label { display: block; color: var(--orange); font-size: .75rem; margin-bottom: 8px; }
-.featured-caption strong { display: block; font-family: var(--font-display); font-weight: 500; font-size: 1.35rem; overflow-wrap: anywhere; line-height: 1.6; }
-.featured-location { display: flex; gap: 6px; align-items: center; color: var(--text-secondary); margin-top: 9px; font-size: .8125rem; }
-.featured-location .icon { width: 14px; height: 14px; }
-.featured-arrow { width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 50%; flex-shrink: 0; transition: background .2s, color .2s; }
-.featured-caption:hover .featured-arrow { background: var(--accent); color: #fff; }
-.visual-note { position: absolute; left: 20px; bottom: 16px; right: 0; display: flex; gap: 10px; align-items: center; font-size: .8125rem; color: var(--text-secondary); }
-.visual-note .icon { color: var(--orange); }
-.journal-summary { display: flex; align-items: center; justify-content: space-between; gap: 28px; padding: 30px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
-.summary-note .eyebrow { font-size: .75rem; letter-spacing: .13em; }
-.summary-note p { margin-top: 10px; font-size: .875rem; color: var(--text-secondary); }
-.summary-numbers { display: flex; gap: 42px; }
-.summary-numbers > div { display: flex; flex-direction: column-reverse; gap: 2px; min-width: 64px; }
-.summary-numbers dt { font-size: .8125rem; color: var(--text-secondary); }
-.summary-numbers dd { font-size: 2rem; font-weight: 500; line-height: 1.4; font-variant-numeric: tabular-nums; }
-.summary-loading { width: 240px; height: 65px; }
-.trips-section { padding-top: 60px; }
-.section-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
-.section-heading h2 { font-family: var(--font-display); font-weight: 500; font-size: 2rem; margin: 9px 0 10px; }
-.section-heading p { font-size: .9375rem; color: var(--text-secondary); }
-.collection-toolbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding-bottom: 24px; border-bottom: 1px solid var(--border); }
-.year-tabs { display: flex; flex-wrap: wrap; gap: 8px; max-width: 48%; }
-.year-tabs button { display: flex; gap: 10px; align-items: center; min-height: 44px; padding: 10px 16px; font-size: .875rem; color: var(--text-secondary); border: 1px solid transparent; border-radius: 7px; }
-.year-tabs button:hover { background: var(--border-light); }
-.year-tabs button.selected { background: var(--accent-light); border-color: var(--accent); color: var(--accent); }
-.year-tabs button > span { font-size: .75rem; background: var(--bg-card); border-radius: 4px; padding: 0 6px; }
-.collection-controls { display: flex; gap: 12px; }
-.collection-controls label { display: block; font-size: .75rem; color: var(--text-secondary); margin-bottom: 6px; }
-.search-field { display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--control-border); border-radius: 7px; background: var(--bg-card); }
-.search-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-light); }
-.search-field .icon { width: 17px; height: 17px; color: var(--text-secondary); }
-.search-field input { width: 176px; min-width: 0; border: none; outline: none; background: transparent; padding: 11px 0; font-size: .875rem; }
-.collection-controls select { min-height: 46px; max-width: 190px; border: 1px solid var(--control-border); border-radius: 7px; background: var(--bg-card); padding: 9px 10px; font-size: .875rem; }
-.collection-status { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 64px; font-size: .8125rem; color: var(--text-secondary); }
-.reset-filters { min-height: 44px; display: flex; align-items: center; gap: 5px; color: var(--accent); padding-inline: 8px; text-decoration: underline; text-underline-offset: 4px; }
-.reset-filters .icon { width: 14px; height: 14px; }
-.trips-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
-.trip-card { min-width: 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--bg-card); transition: box-shadow .22s, border-color .22s; }
-.trip-card:hover { border-color: #a6b39e; box-shadow: var(--shadow-md); }
-.card-link { display: block; }
+.featured-label { display: block; color: var(--on-dark-muted); font-size: .8125rem; margin-bottom: 8px; }
+.featured-caption strong { display: block; font-family: var(--font-display); font-weight: 500; font-size: 1.5rem; line-height: 1.6; overflow-wrap: anywhere; }
+.featured-location { display: flex; gap: 6px; align-items: center; margin-top: 8px; font-size: .875rem; color: var(--on-dark-muted); overflow-wrap: anywhere; }
+.featured-location .icon { width: 16px; height: 16px; }
+.featured-arrow { display: grid; place-items: center; width: 46px; height: 46px; flex-shrink: 0; border: 1px solid rgb(255 255 255 / 55%); border-radius: 50%; transition: background .2s, color .2s; }
+.featured-caption:hover .featured-arrow { background: var(--on-dark); color: var(--hero-bg); }
+.journal-summary { padding: 28px 0; border-bottom: 1px solid var(--border); }
+.journal-summary:empty { display: none; }
+.summary-numbers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.summary-numbers > div { display: flex; align-items: baseline; justify-content: center; gap: 16px; padding: 0 20px; }
+.summary-numbers > div + div { border-left: 1px solid var(--border); }
+.summary-numbers dt { display: flex; align-items: center; gap: 8px; font-size: .875rem; color: var(--text-secondary); }
+.summary-numbers dt .icon { width: 18px; height: 18px; align-self: center; }
+.summary-numbers dd { order: -1; font-family: var(--font-display); font-size: 2rem; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.summary-loading { height: 44px; max-width: 100%; }
+.trips-section { padding-top: 48px; scroll-margin-top: 104px; }
+.section-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 24px; }
+.section-heading h2 { font-family: var(--font-display); font-size: 1.875rem; font-weight: 500; letter-spacing: -.025em; }
+.collection-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  padding: 20px 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+}
+.year-tabs { display: flex; flex-wrap: wrap; gap: 8px; max-width: 46%; }
+.year-tabs button { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 10px 15px; font-size: .875rem; color: var(--text-secondary); border: 1px solid transparent; border-radius: var(--radius-sm); transition: background .2s, color .2s; }
+.year-tabs button:hover { background: var(--surface-muted); }
+.year-tabs button.selected { color: white; background: var(--accent); }
+.year-tabs button > span { min-width: 22px; border-radius: 4px; padding: 0 5px; font-size: .75rem; background: rgb(255 255 255 / 18%); }
+.collection-controls { display: flex; gap: 12px; min-width: 0; }
+.collection-controls label { display: block; margin-bottom: 7px; font-size: .8125rem; color: var(--text-secondary); }
+.search-control, .sort-control { min-width: 0; }
+.search-field { display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--control-border); border-radius: var(--radius-sm); background: var(--bg-card); }
+.search-field:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.search-field .icon { width: 18px; height: 18px; color: var(--text-secondary); }
+.search-field input { width: 184px; min-width: 0; border: 0; outline: none; background: transparent; min-height: 46px; padding: 10px 0; font-size: 1rem; }
+.collection-controls select { min-height: 48px; max-width: 190px; padding: 9px 12px; border: 1px solid var(--control-border); border-radius: var(--radius-sm); background: var(--bg-card); font-size: .9375rem; }
+.collection-status { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 12px; min-height: 60px; padding: 8px 2px; font-size: .875rem; color: var(--text-secondary); }
+.reset-filters { display: flex; align-items: center; gap: 6px; min-height: 44px; padding-inline: 8px; color: var(--accent); text-decoration: underline; text-underline-offset: 4px; }
+.reset-filters .icon { width: 16px; height: 16px; }
+.trips-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; gap: 24px; }
+.trip-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-card); transition: border-color .2s, box-shadow .2s; }
+.trip-card:hover { border-color: var(--control-border); box-shadow: var(--shadow-md); }
+.card-link { display: flex; flex-direction: column; flex: 1; }
 .card-link:focus-visible { outline-offset: -4px; }
 .card-cover { position: relative; overflow: hidden; }
-.card-date { position: absolute; top: 16px; left: 16px; display: flex; align-items: center; gap: 6px; border-radius: 5px; background: #fffdf5; font-size: .75rem; padding: 5px 9px; }
-.card-date .icon { width: 14px; height: 14px; }
-.card-body { padding: 26px 24px 20px; }
-.card-number { font-size: .75rem; letter-spacing: .08em; color: var(--orange); }
-.card-title { margin: 10px 0 9px; font-size: 1.4rem; font-family: var(--font-display); font-weight: 500; line-height: 1.6; overflow-wrap: anywhere; }
-.card-location { display: flex; align-items: center; gap: 6px; color: var(--text-secondary); font-size: .8125rem; }
-.card-location .icon { width: 15px; height: 15px; }
-.card-desc { font-size: .9375rem; color: var(--text-secondary); line-height: 1.85; margin: 18px 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.card-discover { display: flex; align-items: center; gap: 12px; font-size: .875rem; font-weight: 500; }
+.card-cover :deep(img) { transition: transform .3s; }
+@media (hover: hover) { .card-link:hover .card-cover :deep(img) { transform: scale(1.025); } }
+.card-date { position: absolute; top: 14px; left: 14px; display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 6px; background: #fffdf8; color: var(--text-primary); font-size: .8125rem; }
+.card-date .icon { width: 15px; height: 15px; }
+.card-body { display: flex; flex-direction: column; align-items: flex-start; flex: 1; padding: 22px 24px; }
+.card-title { font-family: var(--font-display); font-size: 1.4rem; font-weight: 500; line-height: 1.6; overflow-wrap: anywhere; }
+.card-location { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: .875rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+.card-location .icon { width: 16px; height: 16px; }
+.card-desc { margin: 14px 0 0; font-size: .9375rem; line-height: 1.8; color: var(--text-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.card-discover { display: flex; align-items: center; gap: 12px; margin-top: auto; padding-top: 20px; color: var(--accent); font-size: .875rem; font-weight: 600; }
 .card-discover .icon { width: 16px; height: 16px; transition: transform .2s; }
-.card-link:hover .card-discover .icon { transform: translateX(5px); }
-.card-footer { display: flex; align-items: center; justify-content: space-between; min-height: 66px; gap: 12px; margin: 0 24px; padding: 10px 0; border-top: 1px solid var(--border-light); }
-.photo-count { display: flex; gap: 8px; align-items: center; font-size: .8125rem; color: var(--text-secondary); }
-.photo-count .icon, .footer-compass { width: 17px; height: 17px; }
-.footer-compass { color: var(--text-secondary); }
+.card-link:hover .card-discover .icon { transform: translateX(4px); }
+.card-footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 64px; margin: 0 24px; padding: 8px 0; border-top: 1px solid var(--border-light); }
+.photo-count { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); font-size: .875rem; }
+.photo-count .icon { width: 17px; height: 17px; }
 .card-actions { display: flex; gap: 8px; }
-.card-actions .icon-btn { border-radius: 8px; }
-.card-actions .icon { width: 17px; height: 17px; }
+.card-actions .icon-btn { border-radius: var(--radius-sm); }
+.card-actions .icon { width: 18px; height: 18px; }
 .btn-icon-danger:hover { background: #fff0ec; color: var(--danger); }
 .single-journey { grid-template-columns: 1fr; }
 .single-journey .trip-card { display: grid; grid-template-columns: 1.15fr 1fr; }
 .single-journey .card-link { display: contents; }
 .single-journey .card-cover { grid-column: 1; grid-row: 1 / 3; }
-.single-journey .card-cover > .travel-image { height: 100%; min-height: 320px; }
-.single-journey .card-body { grid-column: 2; padding: 34px 32px 22px; }
+.single-journey .card-cover > .travel-image { height: 100%; min-height: 300px; }
+.single-journey .card-body { grid-column: 2; padding: 32px; }
 .single-journey .card-footer { grid-column: 2; margin: 0 32px; }
 .single-journey .card-title { font-size: 1.8rem; }
-.single-journey .card-desc { -webkit-line-clamp: 5; }
+.single-journey .card-desc { -webkit-line-clamp: 4; }
 .single-journey .trip-card:focus-within { outline: 3px solid var(--accent); outline-offset: 4px; }
 .skeleton-card { pointer-events: none; }
 .card-cover-skeleton { aspect-ratio: 3 / 2; border-radius: 0; }
-.collection-end { display: flex; align-items: center; justify-content: center; gap: 12px; color: var(--text-secondary); margin-top: 48px; font-size: .8125rem; text-align: center; }
-.collection-end > span { width: 44px; height: 1px; background: var(--border); flex-shrink: 0; }
-.collection-end .icon { width: 16px; height: 16px; color: var(--orange); }
-@media (max-width: 1100px) { .hero { gap: 32px; } .hero h1 { font-size: 2.5rem; } .trips-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .single-journey { grid-template-columns: 1fr; } .summary-numbers { gap: 24px; } .collection-toolbar { align-items: stretch; flex-direction: column; } .year-tabs { max-width: 100%; } }
-@media (max-width: 900px) { .hero { grid-template-columns: 1fr; gap: 30px; padding: 10px 0 32px; } .hero-content { padding: 0; } .hero h1 { font-size: clamp(2rem, 6.5vw, 2.8rem); margin-top: 20px; } .hero-footnote { margin-top: 22px; } .hero-visual { min-height: 0; padding-bottom: 55px; } .hero-visual > .travel-image { max-height: 430px; border-top-left-radius: 72px; } .featured-caption { left: 16px; right: 16px; bottom: 0; padding: 20px; } .journal-summary { flex-direction: column; align-items: stretch; gap: 24px; } .summary-numbers { justify-content: space-between; gap: 16px; } .summary-numbers > div { flex: 1; border-left: 1px solid var(--border); padding-left: 18px; } .summary-numbers > div:first-child { border: 0; padding-left: 0; } .summary-numbers dd { font-size: 1.75rem; } .trips-section { padding-top: 38px; } .section-heading { align-items: flex-start; flex-wrap: wrap; } .section-heading h2 { font-size: 1.7rem; } .single-journey .trip-card { display: block; } .single-journey .card-link { display: block; } .single-journey .card-cover > .travel-image { min-height: 0; height: auto; } .single-journey .card-body { padding: 24px; } .single-journey .card-footer { margin: 0 24px; } }
-@media (max-width: 600px) { .trips-grid { grid-template-columns: 1fr; } .collection-controls { flex-wrap: wrap; } .search-control { flex: 1 1 100%; } .sort-control { flex: 1; } .search-field input { width: 100%; font-size: 1rem; } .collection-controls select { width: 100%; max-width: none; font-size: 1rem; } .collection-end > span { width: 16px; } .collection-end { font-size: .75rem; gap: 8px; } .hero-subtitle { font-size: .9375rem; } .hero .eyebrow { font-size: .75rem; letter-spacing: .07em; } .featured-caption strong { font-size: 1.15rem; } }
+@media (max-width: 1100px) {
+  .hero { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 28px; }
+  .hero h1 { font-size: 2.6rem; }
+  .trips-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .single-journey { grid-template-columns: 1fr; }
+  .collection-toolbar { flex-direction: column; align-items: stretch; gap: 16px; }
+  .year-tabs { max-width: 100%; }
+  .collection-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .search-field input { width: 100%; }
+}
+@media (max-width: 760px) {
+  .hero { grid-template-columns: 1fr; min-height: 0; padding: 32px; gap: 32px; }
+  .hero h1 { font-size: clamp(1.8rem, 5.2vw, 2.6rem); line-height: 1.55; }
+  .hero-subtitle { max-width: 34em; }
+  .hero::after { background: linear-gradient(90deg, rgb(13 34 29 / 88%), rgb(13 34 29 / 62%)); }
+  .featured-caption { padding-top: 20px; }
+  .featured-caption strong { font-size: 1.25rem; }
+  .summary-numbers > div { flex-direction: column; align-items: center; gap: 4px; padding: 0 12px; }
+  .summary-numbers dd { font-size: 1.75rem; }
+  .trips-section { padding-top: 32px; }
+  .section-heading h2 { font-size: 1.625rem; }
+  .single-journey .trip-card { display: flex; }
+  .single-journey .card-link { display: flex; }
+  .single-journey .card-cover > .travel-image { min-height: 0; height: auto; }
+  .single-journey .card-body { padding: 24px; }
+  .single-journey .card-footer { margin: 0 24px; }
+}
+@media (max-width: 600px) {
+  .hero { padding: 28px 24px; border-radius: 18px; }
+  .hero h1 { font-size: clamp(1.65rem, 6.5vw, 2.2rem); margin: 18px 0; }
+  .hero-subtitle { font-size: .9375rem; }
+  .hero-cta { margin-top: 22px; }
+  .featured-caption { gap: 14px; }
+  .featured-label { font-size: .8125rem; }
+  .journal-summary { padding: 22px 0; }
+  .summary-numbers dt { font-size: .8125rem; gap: 5px; }
+  .summary-numbers dt .icon { display: none; }
+  .section-heading { gap: 16px; }
+  .collection-toolbar { padding: 16px; }
+  .collection-controls { grid-template-columns: minmax(0, 1fr); }
+  .collection-controls select { width: 100%; max-width: none; font-size: 1rem; }
+  .year-tabs { gap: 6px; }
+  .year-tabs button { padding-inline: 12px; }
+  .trips-grid { grid-template-columns: 1fr; gap: 20px; }
+  .card-body { padding: 20px; }
+  .card-footer { margin-inline: 20px; }
+}
 </style>

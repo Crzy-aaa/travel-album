@@ -1,6 +1,6 @@
 <template>
   <teleport :to="activeDialog || 'body'">
-    <div class="toast-wrap" :aria-label="t('feedback.notifications')">
+    <div class="toast-wrap" :class="{ 'in-lightbox': activeDialog?.classList.contains('lightbox') }" :aria-label="t('feedback.notifications')">
       <transition-group name="toast" tag="div" class="toast-list">
         <div v-for="item in toasts" :key="item.id" :class="['toast-item', `toast-${item.type}`]" :role="item.type === 'error' ? 'alert' : 'status'" @mouseenter="pauseToast(item.id)" @mouseleave="resumeToast(item.id)" @focusin="pauseToast(item.id)" @focusout="resumeToast(item.id)">
           <span class="toast-symbol" aria-hidden="true">{{ item.type === 'error' ? '!' : '✓' }}</span>
@@ -37,6 +37,11 @@ const { t } = useI18n()
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.toast-wrap.in-lightbox {
+  top: max(76px, calc(env(safe-area-inset-top) + 64px));
+  bottom: auto;
 }
 
 .toast-item {

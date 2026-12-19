@@ -1,7 +1,7 @@
 <template>
   <dialog ref="dialog" class="modal-container" :style="{ maxWidth: width }" :aria-labelledby="titleId" @cancel.prevent="requestClose" @click="onBackdrop">
     <div class="modal-header">
-      <div><span class="eyebrow">THE TRAVEL JOURNAL</span><h2 :id="titleId">{{ title }}</h2></div>
+      <h2 :id="titleId">{{ title }}</h2>
       <button type="button" class="icon-btn modal-close" :disabled="busy" :aria-label="t('common.close')" @click="requestClose"><Icon name="close" /></button>
     </div>
     <div v-if="error || busy" class="modal-feedback" :class="{ 'is-error': error }" :role="error ? 'alert' : 'status'" aria-atomic="true">
@@ -29,9 +29,8 @@ const { onBackdrop } = useDialog(dialog, () => props.show, requestClose)
 .modal-container { position: fixed; inset: 0; margin: auto; width: calc(100% - 32px); max-height: calc(100dvh - 48px); padding: 0; border: 1px solid var(--border); border-radius: 18px; background: var(--bg-card); color: var(--text-primary); box-shadow: var(--shadow-lg); }
 .modal-container[open] { animation: arrive .18s ease-out; }
 .modal-container::backdrop { background: var(--bg-overlay); backdrop-filter: blur(5px); }
-.modal-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 25px 28px 20px; border-bottom: 1px solid var(--border-light); }
-.modal-header .eyebrow { font-size: 0.75rem; margin-bottom: 6px; }
-.modal-header h2 { font-family: var(--font-display); font-size: 1.2rem; font-weight: 600; }
+.modal-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 28px; border-bottom: 1px solid var(--border); }
+.modal-header h2 { font-family: var(--font-display); font-size: 1.35rem; font-weight: 500; overflow-wrap: anywhere; }
 .modal-close { flex-shrink: 0; color: var(--text-secondary); }
 .modal-body { padding: 26px 28px; }
 .modal-feedback { position: sticky; top: 0; z-index: 2; padding: 16px 28px; border-bottom: 1px solid #b7c7ae; background: #edf5e7; color: #26452f; font-size: .875rem; }

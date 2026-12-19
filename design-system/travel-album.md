@@ -10,12 +10,15 @@ The photography result supports image-led storytelling and a restrained grid. We
 
 ## Layout
 
-- A split introduction pairs readable copy with a responsive photo and the most recent journey.
+- A full-width photographic introduction uses a dark green overlay for readable headings, with a link to the latest journey.
 - The latest journey uses travel date, then creation date as fallback.
 - A one-journey collection uses a landscape card so a small collection still feels complete.
 - Filter controls have visible labels. Keep year choices available through wrapping.
 - Search changes announce a complete result count without moving focus.
 - On phones, a labeled navigation disclosure replaces compressed icon-only actions.
+- Keep travel totals in one compact row and group year, search and sort controls on a single surface.
+- Album headers use a photographic cover and readable metadata. Visible desktop layout labels accompany the gallery controls.
+- Remove decorative numbering, repeated English slogans and invented fallback descriptions. Show the author's descriptions when available.
 
 ## Shared rules
 

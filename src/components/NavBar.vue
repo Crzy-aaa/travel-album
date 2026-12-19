@@ -3,9 +3,9 @@
     <nav class="nav-inner" :aria-label="t('nav.main')">
       <router-link to="/" class="navbar-brand">
         <span class="brand-icon"><Icon name="plane" /></span>
-        <span class="brand-copy"><strong>{{ t('nav.brand') }}</strong><small>A PERSONAL TRAVEL JOURNAL</small></span>
+        <span class="brand-copy"><strong>{{ t('nav.brand') }}</strong></span>
       </router-link>
-      <button ref="menuButton" class="mobile-toggle icon-btn" :aria-label="menuOpen ? t('nav.closeMenu') : t('nav.openMenu')" :aria-expanded="menuOpen" aria-controls="navigation-actions" @click="menuOpen = !menuOpen"><Icon :name="menuOpen ? 'close' : 'menu'" /></button>
+      <button ref="menuButton" class="mobile-toggle" :aria-label="menuOpen ? t('nav.closeMenu') : t('nav.openMenu')" :aria-expanded="menuOpen" aria-controls="navigation-actions" @click="menuOpen = !menuOpen"><span>{{ t('nav.menu') }}</span><Icon :name="menuOpen ? 'close' : 'menu'" /></button>
       <div id="navigation-actions" class="navbar-actions" :class="{ 'is-open': menuOpen }">
         <router-link to="/" class="nav-home" :aria-current="route.name === 'Home' ? 'page' : undefined"><Icon name="compass" />{{ t('nav.journeys') }}</router-link>
         <button class="nav-action" @click="openAnnouncement(); menuOpen = false"><Icon name="bell" /><span>{{ t('nav.announcement') }}</span></button>
@@ -40,33 +40,35 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside))
 </script>
 <style scoped>
 .navbar { position: sticky; top: 0; z-index: 100; background: var(--bg-primary); border-bottom: 1px solid var(--border); }
-.nav-inner { position: relative; max-width: 1280px; min-height: 88px; padding: 16px 40px; margin: auto; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
-.navbar-brand { display: flex; gap: 12px; align-items: center; flex-shrink: 0; }
-.brand-icon { display: grid; place-items: center; width: 44px; height: 44px; background: var(--accent); color: #fff; border-radius: 13px; transform: rotate(-6deg); }
+.nav-inner { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 24px; max-width: 1328px; min-height: 80px; margin: auto; padding: 14px 32px; }
+.navbar-brand { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+.brand-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--accent); color: white; }
 .brand-icon .icon { width: 23px; height: 23px; }
-.brand-copy { display: flex; flex-direction: column; gap: 2px; }
-.brand-copy strong { font-family: var(--font-display); font-size: 1.125rem; letter-spacing: .04em; font-weight: 600; }
-.brand-copy small { font-size: .625rem; letter-spacing: .1em; color: var(--text-secondary); }
-.navbar-actions { display: flex; align-items: center; gap: 12px; }
-.nav-home, .nav-action { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 10px; font-size: .875rem; border-radius: 7px; }
-.nav-home .icon { display: none; }
-.nav-home[aria-current] { color: var(--accent); text-decoration: underline; text-underline-offset: 8px; text-decoration-color: var(--orange); }
+.brand-copy strong { font-family: var(--font-display); font-size: 1.2rem; letter-spacing: .04em; font-weight: 600; }
+.navbar-actions { display: flex; align-items: center; gap: 10px; }
+.nav-home, .nav-action { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 10px 14px; border-radius: var(--radius-sm); font-size: .875rem; transition: background .2s; }
+.nav-home { color: var(--text-secondary); }
+.nav-home[aria-current] { background: var(--accent-light); color: var(--accent); font-weight: 600; }
 .nav-action { color: var(--text-secondary); }
 .nav-action:hover, .nav-home:hover { background: var(--accent-light); }
-.nav-action .icon { width: 18px; height: 18px; }
-.nav-login { font-size: .875rem; }
-.mobile-toggle { display: none; }
-@media (max-width: 1050px) { .nav-inner { gap: 16px; padding-inline: 24px; } .brand-copy small { display: none; } .navbar-actions { gap: 8px; } .nav-home, .nav-action { padding-inline: 8px; } }
-@media (max-width: 760px) {
-  .nav-inner { min-height: 76px; padding: 14px 20px; }
-  .mobile-toggle { display: inline-flex; }
+.nav-home .icon, .nav-action .icon { width: 18px; height: 18px; }
+.mobile-toggle { display: none; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--control-border); border-radius: var(--radius-sm); font-size: .875rem; }
+@media (max-width: 1000px) {
+  .nav-inner { gap: 16px; padding-inline: 24px; }
+  .navbar-actions { gap: 6px; }
+  .nav-home, .nav-action { padding-inline: 10px; }
+  .nav-home .icon { display: none; }
+}
+@media (max-width: 800px) {
+  .nav-inner { min-height: 72px; padding: 12px 20px; }
   .brand-icon { width: 38px; height: 38px; border-radius: 10px; }
-  .navbar-actions { display: none; position: absolute; top: 100%; left: 0; right: 0; padding: 16px 20px 22px; background: var(--bg-primary); border-bottom: 1px solid var(--border); box-shadow: var(--shadow-md); grid-template-columns: 1fr 1fr; gap: 12px; }
+  .brand-copy strong { font-size: 1.125rem; }
+  .mobile-toggle { display: inline-flex; }
+  .navbar-actions { display: none; position: absolute; top: 100%; left: 12px; right: 12px; max-height: calc(100dvh - 88px); overflow-y: auto; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-card); box-shadow: var(--shadow-lg); grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .navbar-actions.is-open { display: grid; }
   .nav-home { grid-column: 1 / -1; justify-content: flex-start; }
   .nav-home .icon { display: block; }
   .nav-action { justify-content: flex-start; }
-  .nav-login, .nav-create { grid-column: 1 / -1; }
-  .nav-logout { grid-column: 1 / -1; }
+  .nav-login, .nav-create, .nav-logout { grid-column: 1 / -1; }
 }
 </style>
